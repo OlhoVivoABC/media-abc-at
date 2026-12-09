@@ -165,7 +165,7 @@ const PR=[['V','Linha',7],['B','Banda larga',8],['T','TV',9]];
 async function loadBase(){try{const r=await fetch('dados.json',{cache:'no-store'});if(!r.ok)throw 0;const j=await r.json(),D=j.dims;
     B=j.r.map(x=>[D[0][x[0]],x[1],D[1][x[2]],D[2][x[3]],D[4][x[5]],D[5][x[6]],D[6][x[7]],(x[8]>>2)&1,(x[8]>>1)&1,x[8]&1,x[9]]);
     DATES=[...new Set(B.map(r=>r[0]))].sort().reverse();buildHol([...new Set(DATES.map(d=>+d.slice(0,4)))].concat(new Date().getFullYear()));
-    fillFilters();try{const s=JSON.parse(store.get('eo_parcial')||'null');if(s&&s.length)PAR=s}catch(e){}
+    fillFilters();try{const s=JSON.parse(store.get('eo_parcial_v2')||'null');if(s&&s.length&&s[0].length>11)PAR=s}catch(e){}
     run()}
   catch(e){$('#status').innerHTML='<span class="err">Não encontrei a base de médias (dados.json) ao lado desta página.</span>'}}
 
@@ -176,13 +176,14 @@ function fillFilters(){const all=B.concat(PAR),seg=[...new Set(all.map(r=>r[2]))
 async function loadFiles(files){const st=$('#status');st.textContent='Lendo arquivo…';const rows=[];
   try{for(const f of files){const wb=await readFile(f);
       for(const sn of wb.SheetNames){const js=XLSX.utils.sheet_to_json(wb.Sheets[sn],{defval:null,raw:true});if(!js.length)continue;
-        const km={};Object.keys(js[0]).forEach(k=>km[NK(k)]=k);if(!km.DAT_REFERENCIA)continue;const g=(r,c)=>r[km[c]];
+        const ks=Object.keys(js[0]),km={};ks.forEach(k=>km[NK(k)]=k);if(!km.DAT_REFERENCIA)continue;const g=(r,c)=>r[km[c]];
+        const kC=km.CABO||ks[14],kF=km.FIBRA||ks[17];
         for(const r of js){const d=pDate(g(r,'DAT_REFERENCIA')),h=pHour(g(r,'HOR_REFERENCIA'));if(!d||h==null||h<0||h>23)continue;
-          rows.push([d,h,NK(g(r,'NOM_SEGMENTO')),NK(g(r,'NOM_CLUSTER')),NK(g(r,'ES')),NK(g(r,'CIDADE')),NK(g(r,'AT')),pInd(g(r,'IND_VOZ')),pInd(g(r,'IND_BANDALARGA')),pInd(g(r,'IND_TV')),1,fac(g(r,'CABO'),g(r,'FIBRA'))])}}}
+          rows.push([d,h,NK(g(r,'NOM_SEGMENTO')),NK(g(r,'NOM_CLUSTER')),NK(g(r,'ES')),NK(g(r,'CIDADE')),NK(g(r,'AT')),pInd(g(r,'IND_VOZ')),pInd(g(r,'IND_BANDALARGA')),pInd(g(r,'IND_TV')),1,fac(r[kC],r[kF])])}}}
     if(!rows.length)throw new Error('não achei DAT_REFERENCIA / HOR_REFERENCIA no arquivo');
     const D=rows.reduce((a,r)=>r[0]>a?r[0]:a,'');const m=new Map();
     for(const r of rows){if(r[0]!==D)continue;const k=r.slice(0,10).join('|')+'|'+r[11];const e=m.get(k);if(e)e[10]++;else m.set(k,r)}
-    PAR=[...m.values()];store.set('eo_parcial',JSON.stringify(PAR));buildHol([+D.slice(0,4)]);fillFilters();run()}
+    PAR=[...m.values()];store.set('eo_parcial_v2',JSON.stringify(PAR));buildHol([+D.slice(0,4)]);fillFilters();run()}
   catch(e){st.innerHTML='<span class="err">Erro: '+esc(e.message)+'</span>'}}
 
 /* cálculo */
