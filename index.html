@@ -11,9 +11,9 @@
 /* VOICE: sistema corporativo de acompanhamento, sóbrio e denso, igual ao painel de origem
    IDEA: a tela "Entrante Online" do núcleo técnico: barra de filtros + tabela horária
    PICTURE: a própria tabela por hora, com faixas azuis por produto
-   COLOUR and TYPE: cinza claro de fundo, cartão branco, azul #1f7fb3, verde/vermelho para abaixo/acima da média; Open Sans
+   COLOUR and TYPE: 60% branco/cinza #FFFFFF, 30% roxo Vivo #660099, 10% magenta #E6007E; Open Sans
    LAYOUT: cabeçalho com trilha, cartão com filtros em linha, tabelas empilhadas por produto */
-:root{color-scheme:light dark;--bg:light-dark(#e9ebee,#13171c);--card:light-dark(#fff,#1c2229);--ink:light-dark(#333,#e4e8ec);--mute:light-dark(#6b7280,#9aa4ae);--line:light-dark(#dfe2e6,#2d353e);--head:light-dark(#eef0f2,#252c34);--tot:light-dark(#d9dde1,#2b333c);--blue:#1f7fb3;--good:light-dark(#3d9b35,#6fcf68);--bad:light-dark(#e3161b,#ff6b6b);--link:light-dark(#1f6fa8,#73b8e8)}
+:root{color-scheme:light dark;--bg:light-dark(#f2f2f4,#141018);--card:light-dark(#FFFFFF,#1d1724);--ink:light-dark(#2b2233,#ece6f1);--mute:light-dark(#6e6678,#a69bb2);--line:light-dark(#e3dfe8,#33293d);--head:light-dark(#f4f1f7,#261e2f);--tot:light-dark(#ebe3f2,#2e2338);--blue:#660099;--mag:#E6007E;--good:light-dark(#3d9b35,#6fcf68);--bad:light-dark(#E6007E,#ff5cae);--link:light-dark(#660099,#c99be6)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:13px/1.45 "Open Sans",system-ui,sans-serif;overflow-x:clip}
@@ -25,17 +25,17 @@ button,select,input,textarea{font:inherit;color:inherit}
 <body>
 
 <style>
-.top{display:flex;align-items:center;gap:14px;padding:10px max(2vw,12px);background:light-dark(#f4f5f6,#191e24);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.top{display:flex;align-items:center;gap:14px;padding:10px max(2vw,12px);background:var(--card);border-bottom:3px solid var(--mag);flex-wrap:wrap}
 .logo{width:34px;height:34px;flex:none}
 .crumb{font-size:13px;color:var(--mute)}.crumb b{color:var(--ink)}
 .top .sp{flex:1}
 .src{font-size:12px;color:var(--mute);text-align:right}
 .src b{color:var(--ink);font-weight:600}
-.demo{display:inline-block;background:#f6c343;color:#3b2c00;border-radius:3px;padding:1px 6px;font-size:11px;font-weight:700;margin-left:6px}
+.demo{display:inline-block;background:var(--mag);color:#fff;border-radius:3px;padding:1px 6px;font-size:11px;font-weight:700;margin-left:6px}
 </style>
 <header class="top">
-  <svg class="logo" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 4c6 0 11 4 11 9-4-3-9-3-12 0-3 2-4 6-3 9-6-2-8-9-5-13 2-3 5-5 9-5z" fill="#1f7fb3"/><path d="M33 17c3 5 1 12-4 15 1-5-2-9-6-11-3-1-6-1-8 1 1-6 7-9 12-8 3 0 5 1 6 3z" fill="#2b9ad6"/><path d="M8 25c3 5 9 8 15 6-4-2-6-6-6-10-4 0-7 1-9 4z" fill="#15628c"/></svg>
-  <div class="crumb">⌂ / Núcleo Técnico / Gpon / <b>Entrante Online</b></div>
+  <svg class="logo" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 4c6 0 11 4 11 9-4-3-9-3-12 0-3 2-4 6-3 9-6-2-8-9-5-13 2-3 5-5 9-5z" fill="#660099"/><path d="M33 17c3 5 1 12-4 15 1-5-2-9-6-11-3-1-6-1-8 1 1-6 7-9 12-8 3 0 5 1 6 3z" fill="#E6007E"/><path d="M8 25c3 5 9 8 15 6-4-2-6-6-6-10-4 0-7 1-9 4z" fill="#4a0070"/></svg>
+  <div class="crumb"><b>Entrante Online</b></div>
   <div class="sp"></div>
   <div class="src" id="src">Carregando…</div>
 </header>
@@ -57,24 +57,23 @@ main{padding:12px max(1vw,8px) 40px}
 .mp label{display:flex;gap:6px;align-items:center;padding:4px;font-size:12px;cursor:pointer;border-radius:2px}
 .mp label:hover{background:var(--head)}
 .btn{height:32px;min-width:32px;border:0;border-radius:2px;background:var(--blue);color:#fff;padding:0 10px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;font-weight:600}
-.btn:focus-visible,.rb:focus-visible,select:focus-visible,.msb:focus-visible{outline:2px solid #f6c343;outline-offset:1px}
+.btn:focus-visible,.rb:focus-visible,select:focus-visible,.msb:focus-visible{outline:2px solid var(--mag);outline-offset:1px}
 .rbs{margin-left:auto;display:flex;gap:8px}
-.rb{width:38px;height:38px;border-radius:50%;border:2px solid #cfe4f1;background:var(--blue);color:#fff;display:grid;place-items:center;cursor:pointer}
+.rb{width:38px;height:38px;border-radius:50%;border:2px solid light-dark(#e6d1f0,#4a2a5e);background:var(--blue);color:#fff;display:grid;place-items:center;cursor:pointer}
 .rb svg{width:20px;height:20px}
 .chips{margin:10px 0 2px;font-size:12px;color:var(--mute);display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-.chip{border:1px solid var(--line);border-radius:12px;padding:1px 9px;color:var(--ink);background:var(--head);white-space:nowrap}
+.chip{border:1px solid light-dark(#d8c2e6,#4a2a5e);border-radius:12px;padding:1px 9px;color:var(--ink);background:var(--head);white-space:nowrap}
 .chip.hol{text-decoration:line-through;color:var(--mute)}
 .warn{color:var(--bad);font-weight:600}
 </style>
 <main>
 <div class="card">
   <div class="filters">
-    <div class="f"><label for="fData">Data</label><select id="fData"></select></div>
+    <div class="f"><label for="fData">Dia da semana</label><select id="fData"><option value="1">Segunda-feira</option><option value="2">Terça-feira</option><option value="3">Quarta-feira</option><option value="4">Quinta-feira</option><option value="5">Sexta-feira</option><option value="6">Sábado</option><option value="0">Domingo</option></select></div>
     <div class="f"><label>Segmento</label><div class="ms" id="msSeg"></div></div>
     <div class="f"><label>Cluster</label><div class="ms" id="msClu"></div></div>
     <div class="f"><label for="fOpen">Abrir até</label><select id="fOpen"><option value="0">Cluster</option><option value="1">ES</option><option value="2">Cidade</option><option value="3">AT</option></select></div>
     <div class="f"><label for="fProd">Produto</label><select id="fProd"><option value="ALL">Aberto por produto</option><option value="G">Geral</option><option value="V">Linha</option><option value="B">Banda</option><option value="T">TV</option></select></div>
-    <div class="f"><label for="fView">Sub-visão</label><select id="fView"><option value="med">Média (volume)</option><option value="vol">Realizado (volume)</option></select></div>
     <button class="btn" id="bApply" title="Aplicar filtros" aria-label="Aplicar filtros"><svg width="16" height="16" viewBox="0 0 24 24" fill="#fff"><path d="M3 4h18l-7 8v6l-4 2v-8z"/></svg></button>
     <div class="rbs">
       <button class="rb" id="bCfg" title="Base, feriados e regras" aria-label="Base, feriados e regras"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></button>
@@ -90,13 +89,13 @@ main{padding:12px max(1vw,8px) 40px}
 .cgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px}
 .box{border:1px solid var(--line);border-radius:3px;padding:12px;background:var(--card)}
 .box h3{margin:0 0 8px;font-size:13px}
-.drop{display:block;border:2px dashed light-dark(#9cc6df,#2f5f7e);border-radius:4px;padding:18px;text-align:center;color:var(--mute);cursor:pointer}
-.drop.on{background:light-dark(#eaf4fa,#1b2c38)}
+.drop{display:block;border:2px dashed light-dark(#c9a3dd,#5b3473);border-radius:4px;padding:18px;text-align:center;color:var(--mute);cursor:pointer}
+.drop.on{background:light-dark(#f6eefa,#2a1d35)}
 .box textarea{width:100%;min-height:110px;border:1px solid var(--line);border-radius:2px;padding:6px;background:var(--card);font-size:13px}
 .box p{margin:6px 0;color:var(--mute);font-size:12px}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0}
 .row select{height:30px;border:1px solid var(--line);background:var(--card);border-radius:2px}
-#prog{font-weight:600;color:var(--link)}
+#prog{font-weight:600;color:var(--blue)}
 </style>
 <section class="cfg" id="cfg">
   <div class="cgrid">
@@ -119,7 +118,7 @@ main{padding:12px max(1vw,8px) 40px}
     <div class="box">
       <h3>Regras do cálculo</h3>
       <p>Média = média das <b>4 últimas datas do mesmo dia da semana</b> existentes na base, anteriores à data escolhida. Se uma delas for feriado, ela é pulada e entra a anterior.</p>
-      <p>Média da hora = soma do volume da hora nas 4 datas ÷ 4. Média dia = soma das horas. Realizado = volume da data escolhida até a última hora com dado.</p>
+      <p>Escolha o dia da semana: o site busca sozinho as 4 datas mais recentes da base nesse dia (pulando feriados). Média da hora = soma do volume da hora nas 4 datas ÷ 4. Média dia = soma das horas.</p>
       <p>Abertura: colunas W ▸ H ▸ Q ▸ G da base (dá para trocar em Base de dados). Clique na seta para abrir o nível seguinte.</p>
     </div>
   </div>
@@ -127,18 +126,18 @@ main{padding:12px max(1vw,8px) 40px}
 
 <style>
 .tb{margin-top:12px;background:var(--card);border:1px solid var(--line);border-radius:3px;overflow:hidden}
-.pbar{background:var(--blue);color:#fff;text-align:center;font-weight:700;padding:6px;letter-spacing:.02em}
+.pbar{background:var(--blue);border-bottom:3px solid var(--mag);color:#fff;text-align:center;font-weight:700;padding:6px;letter-spacing:.02em}
 table{border-collapse:collapse;width:100%;font-size:12.5px}
 th,td{border:1px solid var(--line);padding:6px 7px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 th{background:var(--head);font-weight:600;text-align:center}
 th.l,td.l{text-align:left;font-weight:600;padding-left:12px;min-width:150px}
-td.n{color:var(--link)}td.z{color:var(--mute);text-align:center}td.rl{color:var(--ink);font-weight:600}
+td.n{color:var(--link)}td.z{color:var(--mute);text-align:center}td.rl{color:var(--mag);font-weight:700}
 .tg{width:20px;height:20px;border:1px solid var(--line);border-radius:2px;background:var(--card);cursor:pointer;margin-right:6px;font-size:10px;line-height:1;padding:0;vertical-align:middle}
-.tg:focus-visible{outline:2px solid #f6c343}.tg0{display:inline-block;width:26px}
+.tg{color:var(--blue)}.tg:hover{border-color:var(--mag);color:var(--mag)}.tg:focus-visible{outline:2px solid var(--mag)}.tg0{display:inline-block;width:26px}
 tr.l0 td.l{font-weight:700}tr.l1 td.l,tr.l2 td.l,tr.l3 td.l{font-weight:400}
-tr.l1 td{background:light-dark(#fafbfc,#20262e)}tr.l2 td{background:light-dark(#f5f7f9,#232a32)}tr.l3 td{background:light-dark(#f0f3f6,#262e37)}
-tfoot td{background:var(--tot);font-weight:700}
-tbody tr:hover td{background:light-dark(#f5f9fc,#222a33)}
+tr.l1 td{background:light-dark(#fcfbfd,#211a28)}tr.l2 td{background:light-dark(#f8f5fa,#241c2c)}tr.l3 td{background:light-dark(#f4eff7,#281f31)}
+tfoot td{background:var(--tot);font-weight:700;border-top:2px solid var(--blue)}
+tbody tr:hover td{background:light-dark(#faf3fd,#2a1f33)}
 .empty{padding:30px;text-align:center;color:var(--mute)}
 .note{margin-top:10px;font-size:12px;color:var(--mute)}
 </style>
@@ -173,7 +172,7 @@ function buildHol(years){HOL=new Map();if($('#hNac').checked)years.forEach(y=>na
 
 /* ---------- estado ---------- */
 // registro agregado: [data, hora, seg, cluster, nivel1, nivel2, nivel3, nivel4, voz, banda, tv, qtd]
-let R=[],RAW=null,META={name:'',rows:0,demo:true},DATES=[],CUT={};
+let WD_SET=false,R=[],RAW=null,META={name:'',rows:0,demo:true},DATES=[],CUT={};
 const PRODS={G:{n:'GERAL',i:-1},V:{n:'LINHA',i:8},B:{n:'BANDA LARGA',i:9},T:{n:'TV',i:10}};
 let LVN=['Cluster','ES','Cidade','AT'],HDR=[],LVSEL=['W','H','Q','G'];
 try{const x=JSON.parse(store.get('eo_lv')||'null');if(Array.isArray(x)&&x.length===4)LVSEL=x}catch(e){}
@@ -247,10 +246,7 @@ function setData(rs){R=rs;const ds=new Set(),seg=new Set(),clu=new Set();CUT={};
   for(const r of R){ds.add(r[0]);seg.add(r[2]);clu.add(r[3]);if((CUT[r[0]]??-1)<r[1])CUT[r[0]]=r[1]}
   DATES=[...ds].sort().reverse();
   buildHol([...new Set(DATES.map(d=>+d.slice(0,4)))]);
-  const cur=$('#fData').value,today=ymd(new Date()),opts=new Set(DATES);for(let i=0;i<7;i++)opts.add(addD(today,i));
-  const OPTS=[...opts].sort().reverse();
-  $('#fData').innerHTML=OPTS.map(d=>'<option value="'+d+'">'+br(d)+' ('+DOW[dow(d)]+')'+(d===today?' · hoje':'')+(HOL.has(d)?' · feriado':'')+(ds.has(d)?'':' · sem realizado')+'</option>').join('');
-  $('#fData').value=OPTS.includes(cur)?cur:today;
+  if(!WD_SET){$('#fData').value=String(new Date().getDay());WD_SET=true}
   msSeg.set([...seg].sort());msClu.set([...clu].sort());
   const rng=DATES.length?br(DATES[DATES.length-1])+' a '+br(DATES[0]):'sem datas';
   $('#src').innerHTML=META.demo?'Dados de exemplo<span class="demo">EXEMPLO</span><br>carregue a base em ⏱':'Base: <b>'+esc(META.name)+'</b><br>'+nf.format(META.rows)+' linhas · '+rng;
@@ -263,11 +259,11 @@ function renderHolList(){const ys=[...new Set(DATES.map(d=>d.slice(0,4)))];const
 const LV=[4,5,6,7],SEP='\u0002';
 const nf1=new Intl.NumberFormat('pt-BR',{maximumFractionDigits:1});
 let OPEN=new Set(),TREES=[],CTX={},PID=[],EXP=[];
-function render(){const D=$('#fData').value;
-  if(!D){$('#out').innerHTML='<div class="tb"><div class="pbar">SEM DADOS</div><div class="empty">Carregue a base no botão ⏱.</div></div>';return}
-  const wd=dow(D),used=[],skip=[];
-  for(const x of DATES){if(x>=D||dow(x)!==wd)continue;if(used.length>=4)break;HOL.has(x)?skip.push(x):used.push(x)}
-  const cut=CUT[D]??-1,n=used.length||1,slot=new Map([[D,0]]);used.forEach(u=>slot.set(u,1));
+function render(){const wd=+$('#fData').value;
+  if(!DATES.length){$('#out').innerHTML='<div class="tb"><div class="pbar">SEM DADOS</div><div class="empty">Carregue a base no botão ⏱.</div></div>';return}
+  const used=[],skip=[];
+  for(const x of DATES){if(dow(x)!==wd)continue;if(used.length>=4)break;HOL.has(x)?skip.push(x):used.push(x)}
+  const n=used.length||1,slot=new Map();used.forEach(u=>slot.set(u,1));
   const pv=$('#fProd').value,keys=pv==='ALL'?['G','V','B','T']:[pv];
   TREES=keys.map(k=>{const pi=PRODS[k].i,nodes=new Map(),tot=new Float64Array(48);
     for(const r of R){const s=slot.get(r[0]);if(s==null||!msSeg.has(r[2])||!msClu.has(r[3]))continue;if(pi>=0&&!r[pi])continue;
@@ -277,45 +273,45 @@ function render(){const D=$('#fData').value;
     const md=a=>{let t=0;for(let h=24;h<48;h++)t+=a[h];return t};
     kids.forEach(l=>l.sort((x,y)=>md(nodes.get(y))-md(nodes.get(x))));
     return{k,nodes,kids,tot}});
-  CTX={D,cut,used};
-  $('#chips').innerHTML='<span>'+br(D)+' ('+DOW[wd]+')'+(cut>=0?' · realizado até '+cut+'h':' · sem realizado')+' · média das '+DOWL[wd]+':</span>'+
+  CTX={used};
+  $('#chips').innerHTML='<span>Média das '+DOWL[wd]+' calculada com:</span>'+
     used.map(u=>'<span class="chip">'+br(u)+'</span>').join('')+skip.map(s=>'<span class="chip hol" title="'+esc(HOL.get(s))+'">'+br(s)+' feriado</span>').join('')+
-    (used.length<4?'<span class="warn">Só '+used.length+' data(s) disponível(is) na base</span>':'')+(HOL.has(D)?'<span class="warn">A data escolhida é feriado</span>':'');
+    (used.length<4?'<span class="warn">Só '+used.length+' data(s) disponível(is) na base</span>':'');
   draw()}
 
-function draw(){const view=$('#fView').value,cut=CTX.cut;PID=[];EXP=[];
-  const sum=(a,o,hs)=>hs.reduce((t,h)=>t+a[o+h],0),ALL=[...Array(24).keys()],UP=ALL.filter(h=>h<=cut);
-  const vals=a=>BK.map(b=>{if(view==='med')return sum(a,24,b.h);const hs=b.h.filter(h=>h<=cut);return hs.length?sum(a,0,hs):null});
-  const row=(cls,lab,a,tog,pad)=>{const v=vals(a),m=sum(a,24,ALL),r=sum(a,0,UP);
+function draw(){PID=[];EXP=[];
+  const sum=(a,o,hs)=>hs.reduce((t,h)=>t+a[o+h],0),ALL=[...Array(24).keys()];
+  const vals=a=>BK.map(b=>sum(a,24,b.h));
+  const row=(cls,lab,a,tog,pad)=>{const v=vals(a),m=sum(a,24,ALL);
     return{html:'<tr class="'+cls+'"><td class="l" style="padding-left:'+pad+'px">'+tog+esc(lab)+'</td>'+v.map(x=>x==null?'<td class="z">-</td>':'<td class="n">'+nf.format(Math.round(x))+'</td>').join('')+
-      '<td class="n">'+nf.format(Math.round(m))+'</td><td class="rl">'+(cut<0?'-':nf.format(r))+'</td></tr>',v,m,r}};
+      '<td class="rl">'+nf.format(Math.round(m))+'</td></tr>',v,m}};
   const html=TREES.map(T=>{const out=[],ex=[];
     const walk=(par,l)=>{for(const p of T.kids.get(par)||[]){const a=T.nodes.get(p),lab=p.slice(p.lastIndexOf(SEP)+1),has=l<3&&T.kids.has(p),op=OPEN.has(p);
         const tog=has?'<button class="tg" data-i="'+(PID.push(p)-1)+'" aria-label="'+(op?'Recolher ':'Abrir ')+esc(lab)+'">'+(op?'▾':'▸')+'</button>':'<span class="tg0"></span>';
         const o=row('l'+l,lab,a,tog,10+l*20);out.push(o.html);
-        const path=p.split(SEP);ex.push([...LVN.map((_,i)=>i<=l?path[i]:''),...o.v.map(x=>x==null?'-':Math.round(x)),Math.round(o.m),cut<0?'-':o.r]);
+        const path=p.split(SEP);ex.push([...LVN.map((_,i)=>i<=l?path[i]:''),...o.v.map(x=>x==null?'-':Math.round(x)),Math.round(o.m)]);
         if(has&&op)walk(p,l+1)}};
     walk('',0);const t=row('','TOTAL',T.tot,'<span class="tg0"></span>',10);
-    ex.push(['TOTAL','','','',...t.v.map(x=>x==null?'-':Math.round(x)),Math.round(t.m),cut<0?'-':t.r]);
-    EXP.push({t:PRODS[T.k].n,h:[...LVN,...BK.map(b=>b.l),'Média dia','Realizado'],r:ex});
-    return '<section class="tb"><div class="pbar">'+PRODS[T.k].n+' · '+(view==='med'?'MÉDIA (VOLUME)':'REALIZADO (VOLUME)')+'</div><div class="scroll"><table><thead><tr><th class="l">'+esc(LVN.join(' ▸ '))+'</th>'+BK.map(b=>'<th>'+b.l+'</th>').join('')+
-      '<th title="Média do dia inteiro (4 datas)">Média dia</th><th title="Volume realizado até a última hora com dado">Realizado</th></tr></thead><tbody>'+
-      (out.length?out.join(''):'<tr><td class="l" colspan="'+(BK.length+3)+'">Sem dados para os filtros.</td></tr>')+'</tbody><tfoot>'+t.html+'</tfoot></table></div></section>'}).join('');
+    ex.push(['TOTAL','','','',...t.v.map(x=>x==null?'-':Math.round(x)),Math.round(t.m)]);
+    EXP.push({t:PRODS[T.k].n,h:[...LVN,...BK.map(b=>b.l),'Média dia'],r:ex});
+    return '<section class="tb"><div class="pbar">'+PRODS[T.k].n+' · MÉDIA '+DOWL[+$('#fData').value].toUpperCase()+'</div><div class="scroll"><table><thead><tr><th class="l">'+esc(LVN.join(' ▸ '))+'</th>'+BK.map(b=>'<th>'+b.l+'</th>').join('')+
+      '<th title="Média do dia inteiro (4 datas)">Média dia</th></tr></thead><tbody>'+
+      (out.length?out.join(''):'<tr><td class="l" colspan="'+(BK.length+2)+'">Sem dados para os filtros.</td></tr>')+'</tbody><tfoot>'+t.html+'</tfoot></table></div></section>'}).join('');
   $('#out').innerHTML=html;
-  $('#note').textContent='Valores em volume. '+(view==='med'?'Cada hora mostra a média das '+CTX.used.length+' datas acima.':'Cada hora mostra o volume de '+br(CTX.D)+'.')}
+  $('#note').textContent='Valores em volume (média das '+CTX.used.length+' datas, arredondada).';}
 $('#out').addEventListener('click',e=>{const b=e.target.closest('.tg');if(!b)return;const p=PID[+b.dataset.i];OPEN.has(p)?OPEN.delete(p):OPEN.add(p);draw()});
 function openTo(lv){OPEN=new Set();TREES.forEach(T=>{for(const p of T.nodes.keys())if(p.split(SEP).length<=lv)OPEN.add(p)});draw()}
 
 /* ---------- exportação ---------- */
 $('#bXls').onclick=()=>{if(!EXP.length)return;try{const wb=XLSX.utils.book_new();
     EXP.forEach(e=>XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([e.h,...e.r]),e.t.slice(0,30)));
-    XLSX.writeFile(wb,'Entrante_Online_'+$('#fData').value+'.xlsx')}
+    XLSX.writeFile(wb,'Media_'+DOWL[+$('#fData').value].replace(/s$/,'')+'.xlsx')}
   catch(e){}
   const tsv=EXP.map(e=>[e.t,e.h.join('\t'),...e.r.map(r=>r.join('\t'))].join('\n')).join('\n\n');
   if(navigator.clipboard)navigator.clipboard.writeText(tsv).then(()=>{$('#note').textContent='Tabela copiada — cole no Excel. (Aqui o download pode ser bloqueado; no GitHub o .xlsx baixa normalmente.)'}).catch(()=>{})};
 
 /* ---------- eventos ---------- */
-['#fData','#fProd'].forEach(s=>$(s).onchange=render);$('#fView').onchange=draw;$('#fOpen').onchange=()=>openTo(+$('#fOpen').value);
+['#fData','#fProd'].forEach(s=>$(s).onchange=render);$('#fOpen').onchange=()=>openTo(+$('#fOpen').value);
 $('#bApply').onclick=render;
 $('#bCfg').onclick=()=>$('#cfg').classList.toggle('open');
 $('#fMed').onchange=()=>RAW&&aggregate();
