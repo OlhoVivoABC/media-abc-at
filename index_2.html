@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Entrante Online — Média 4 semanas</title>
+<meta name="claude:search" content="Painel de entrante online por hora que compara o dia escolhido com a média das quatro últimas datas do mesmo dia da semana, ignorando feriados. Tabela por cluster, ES, cidade ou AT com percentuais por faixa horária, aberta por produto (linha, banda larga, TV), filtros de segmento e cluster e exportação para Excel. Visual de sistema corporativo com cabeçalho azul, parecido com um relatório de BI.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: sistema corporativo de acompanhamento, sóbrio e denso, igual ao painel de origem
+   IDEA: a tela "Entrante Online" do núcleo técnico: barra de filtros + tabela horária
+   PICTURE: a própria tabela por hora, com faixas azuis por produto
+   COLOUR and TYPE: cinza claro de fundo, cartão branco, azul #1f7fb3, verde/vermelho para abaixo/acima da média; Open Sans
+   LAYOUT: cabeçalho com trilha, cartão com filtros em linha, tabelas empilhadas por produto */
+:root{color-scheme:light dark;--bg:light-dark(#e9ebee,#13171c);--card:light-dark(#fff,#1c2229);--ink:light-dark(#333,#e4e8ec);--mute:light-dark(#6b7280,#9aa4ae);--line:light-dark(#dfe2e6,#2d353e);--head:light-dark(#eef0f2,#252c34);--tot:light-dark(#d9dde1,#2b333c);--blue:#1f7fb3;--good:light-dark(#3d9b35,#6fcf68);--bad:light-dark(#e3161b,#ff6b6b);--link:light-dark(#1f6fa8,#73b8e8)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:13px/1.45 "Open Sans",system-ui,sans-serif;overflow-x:clip}
+button,select,input,textarea{font:inherit;color:inherit}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:flex;align-items:center;gap:14px;padding:10px max(2vw,12px);background:light-dark(#f4f5f6,#191e24);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.logo{width:34px;height:34px;flex:none}
+.crumb{font-size:13px;color:var(--mute)}.crumb b{color:var(--ink)}
+.top .sp{flex:1}
+.src{font-size:12px;color:var(--mute);text-align:right}
+.src b{color:var(--ink);font-weight:600}
+.demo{display:inline-block;background:#f6c343;color:#3b2c00;border-radius:3px;padding:1px 6px;font-size:11px;font-weight:700;margin-left:6px}
+</style>
+<header class="top">
+  <svg class="logo" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 4c6 0 11 4 11 9-4-3-9-3-12 0-3 2-4 6-3 9-6-2-8-9-5-13 2-3 5-5 9-5z" fill="#1f7fb3"/><path d="M33 17c3 5 1 12-4 15 1-5-2-9-6-11-3-1-6-1-8 1 1-6 7-9 12-8 3 0 5 1 6 3z" fill="#2b9ad6"/><path d="M8 25c3 5 9 8 15 6-4-2-6-6-6-10-4 0-7 1-9 4z" fill="#15628c"/></svg>
+  <div class="crumb">⌂ / Núcleo Técnico / Gpon / <b>Entrante Online</b></div>
+  <div class="sp"></div>
+  <div class="src" id="src">Carregando…</div>
+</header>
+
+<style>
+main{padding:12px max(1vw,8px) 40px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:3px;padding:10px 10px 14px}
+.filters{display:flex;flex-wrap:wrap;gap:8px 6px;align-items:flex-end}
+.f{display:flex;flex-direction:column;gap:2px}
+.f label{font-size:11.5px;color:var(--mute)}
+.f select,.msb{height:32px;border:1px solid light-dark(#c9cdd2,#3a434d);background:var(--card);border-radius:2px;padding:0 6px;font-size:12px;text-transform:uppercase;min-width:110px;max-width:170px}
+.msb{display:flex;align-items:center;justify-content:space-between;gap:6px;cursor:pointer;white-space:nowrap;overflow:hidden}
+.msb::after{content:"▾";font-size:10px}
+.ms{position:relative}
+.mp{position:absolute;z-index:20;top:34px;left:0;width:250px;max-height:320px;display:none;flex-direction:column;background:var(--card);border:1px solid var(--line);box-shadow:0 6px 20px rgba(0,0,0,.18);border-radius:3px}
+.ms.open .mp{display:flex}
+.mp input[type=search]{margin:6px;height:30px;border:1px solid var(--line);border-radius:2px;padding:0 6px;background:var(--card)}
+.mp .opts{overflow:auto;padding:0 4px 6px}
+.mp label{display:flex;gap:6px;align-items:center;padding:4px;font-size:12px;cursor:pointer;border-radius:2px}
+.mp label:hover{background:var(--head)}
+.btn{height:32px;min-width:32px;border:0;border-radius:2px;background:var(--blue);color:#fff;padding:0 10px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;font-weight:600}
+.btn:focus-visible,.rb:focus-visible,select:focus-visible,.msb:focus-visible{outline:2px solid #f6c343;outline-offset:1px}
+.rbs{margin-left:auto;display:flex;gap:8px}
+.rb{width:38px;height:38px;border-radius:50%;border:2px solid #cfe4f1;background:var(--blue);color:#fff;display:grid;place-items:center;cursor:pointer}
+.rb svg{width:20px;height:20px}
+.chips{margin:10px 0 2px;font-size:12px;color:var(--mute);display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.chip{border:1px solid var(--line);border-radius:12px;padding:1px 9px;color:var(--ink);background:var(--head);white-space:nowrap}
+.chip.hol{text-decoration:line-through;color:var(--mute)}
+.warn{color:var(--bad);font-weight:600}
+</style>
+<main>
+<div class="card">
+  <div class="filters">
+    <div class="f"><label for="fData">Data</label><select id="fData"></select></div>
+    <div class="f"><label>Segmento</label><div class="ms" id="msSeg"></div></div>
+    <div class="f"><label>Cluster</label><div class="ms" id="msClu"></div></div>
+    <div class="f"><label for="fOpen">Abrir até</label><select id="fOpen"><option value="0">Cluster</option><option value="1">ES</option><option value="2">Cidade</option><option value="3">AT</option></select></div>
+    <div class="f"><label for="fProd">Produto</label><select id="fProd"><option value="ALL">Aberto por produto</option><option value="G">Geral</option><option value="V">Linha</option><option value="B">Banda</option><option value="T">TV</option></select></div>
+    <div class="f"><label for="fView">Sub-visão</label><select id="fView"><option value="med">Média (volume)</option><option value="vol">Realizado (volume)</option></select></div>
+    <button class="btn" id="bApply" title="Aplicar filtros" aria-label="Aplicar filtros"><svg width="16" height="16" viewBox="0 0 24 24" fill="#fff"><path d="M3 4h18l-7 8v6l-4 2v-8z"/></svg></button>
+    <div class="rbs">
+      <button class="rb" id="bCfg" title="Base, feriados e regras" aria-label="Base, feriados e regras"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></button>
+      <button class="rb" id="bXls" title="Exportar Excel" aria-label="Exportar Excel"><svg viewBox="0 0 24 24" fill="#fff"><path d="M4 4h10l4 4v12H4z" opacity=".35"/><path d="M6 9h4l1.5 2.5L13 9h4l-3.4 4L17 17h-4l-1.5-2.5L10 17H6l3.4-4z"/></svg></button>
+    </div>
+  </div>
+  <div class="chips" id="chips"></div>
+</div>
+
+<style>
+.cfg{display:none;margin-top:10px}
+.cfg.open{display:block}
+.cgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px}
+.box{border:1px solid var(--line);border-radius:3px;padding:12px;background:var(--card)}
+.box h3{margin:0 0 8px;font-size:13px}
+.drop{display:block;border:2px dashed light-dark(#9cc6df,#2f5f7e);border-radius:4px;padding:18px;text-align:center;color:var(--mute);cursor:pointer}
+.drop.on{background:light-dark(#eaf4fa,#1b2c38)}
+.box textarea{width:100%;min-height:110px;border:1px solid var(--line);border-radius:2px;padding:6px;background:var(--card);font-size:13px}
+.box p{margin:6px 0;color:var(--mute);font-size:12px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0}
+.row select{height:30px;border:1px solid var(--line);background:var(--card);border-radius:2px}
+#prog{font-weight:600;color:var(--link)}
+</style>
+<section class="cfg" id="cfg">
+  <div class="cgrid">
+    <div class="box">
+      <h3>Base de dados</h3>
+      <label class="drop" id="drop">Arraste aqui o(s) arquivo(s) da pasta <b>Média</b> (.xlsx, .xlsb ou .csv)<br>ou clique para escolher<input type="file" id="file" multiple accept=".xlsx,.xlsb,.xls,.csv,.txt" hidden></label>
+      <p id="prog"></p>
+      <div class="row"><span>Medida:</span><select id="fMed"><option value="">Contagem de linhas</option></select></div>
+      <h3 style="margin-top:12px">Abertura (colunas da base)</h3>
+      <div id="lvBox"><p>Padrão: W ▸ H ▸ Q ▸ G. Carregue a base para conferir.</p></div>
+      <p>Colunas usadas: DAT_REFERENCIA, HOR_REFERENCIA, NOM_SEGMENTO, NOM_CLUSTER, IND_VOZ, IND_BANDALARGA, IND_TV e as 4 colunas da abertura.</p>
+    </div>
+    <div class="box">
+      <h3>Feriados (desconsiderados na média)</h3>
+      <div class="row"><label><input type="checkbox" id="hNac" checked> Nacionais + estado de SP (calculados automaticamente)</label></div>
+      <p>Feriados extras / municipais, um por linha (dd/mm/aaaa):</p>
+      <textarea id="hExtra" placeholder="20/01/2026"></textarea>
+      <p id="hList"></p>
+    </div>
+    <div class="box">
+      <h3>Regras do cálculo</h3>
+      <p>Média = média das <b>4 últimas datas do mesmo dia da semana</b> existentes na base, anteriores à data escolhida. Se uma delas for feriado, ela é pulada e entra a anterior.</p>
+      <p>Média da hora = soma do volume da hora nas 4 datas ÷ 4. Média dia = soma das horas. Realizado = volume da data escolhida até a última hora com dado.</p>
+      <p>Abertura: colunas W ▸ H ▸ Q ▸ G da base (dá para trocar em Base de dados). Clique na seta para abrir o nível seguinte.</p>
+    </div>
+  </div>
+</section>
+
+<style>
+.tb{margin-top:12px;background:var(--card);border:1px solid var(--line);border-radius:3px;overflow:hidden}
+.pbar{background:var(--blue);color:#fff;text-align:center;font-weight:700;padding:6px;letter-spacing:.02em}
+table{border-collapse:collapse;width:100%;font-size:12.5px}
+th,td{border:1px solid var(--line);padding:6px 7px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+th{background:var(--head);font-weight:600;text-align:center}
+th.l,td.l{text-align:left;font-weight:600;padding-left:12px;min-width:150px}
+td.n{color:var(--link)}td.z{color:var(--mute);text-align:center}td.rl{color:var(--ink);font-weight:600}
+.tg{width:20px;height:20px;border:1px solid var(--line);border-radius:2px;background:var(--card);cursor:pointer;margin-right:6px;font-size:10px;line-height:1;padding:0;vertical-align:middle}
+.tg:focus-visible{outline:2px solid #f6c343}.tg0{display:inline-block;width:26px}
+tr.l0 td.l{font-weight:700}tr.l1 td.l,tr.l2 td.l,tr.l3 td.l{font-weight:400}
+tr.l1 td{background:light-dark(#fafbfc,#20262e)}tr.l2 td{background:light-dark(#f5f7f9,#232a32)}tr.l3 td{background:light-dark(#f0f3f6,#262e37)}
+tfoot td{background:var(--tot);font-weight:700}
+tbody tr:hover td{background:light-dark(#f5f9fc,#222a33)}
+.empty{padding:30px;text-align:center;color:var(--mute)}
+.note{margin-top:10px;font-size:12px;color:var(--mute)}
+</style>
+<div id="out"><div class="tb"><div class="pbar">CARREGANDO</div><div class="empty">Preparando o painel…</div></div></div>
+<p class="note" id="note"></p>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const pd=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const addD=(s,n)=>{const d=pd(s);d.setDate(d.getDate()+n);return ymd(d)};
+const dow=s=>pd(s).getDay();
+const DOW=['dom','seg','ter','qua','qui','sex','sáb'],DOWL=['domingos','segundas-feiras','terças-feiras','quartas-feiras','quintas-feiras','sextas-feiras','sábados'];
+const br=s=>{const[y,m,d]=s.split('-');return d+'/'+m+'/'+y};
+const brs=s=>{const[,m,d]=s.split('-');return d+'/'+m};
+const nf=new Intl.NumberFormat('pt-BR',{maximumFractionDigits:0});
+const pf=v=>(v*100).toFixed(1).replace('.',',')+'%';
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch(e){return false}}};
+
+/* ---------- feriados ---------- */
+function easter(y){const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),mo=Math.floor((h+l-7*m+114)/31),da=((h+l-7*m+114)%31)+1;return ymd(new Date(y,mo-1,da))}
+const FIX=[['01-01','Confraternização'],['04-21','Tiradentes'],['05-01','Dia do Trabalho'],['07-09','Revolução Constitucionalista (SP)'],['09-07','Independência'],['10-12','N. Sra. Aparecida'],['11-02','Finados'],['11-15','Proclamação da República'],['11-20','Consciência Negra'],['12-25','Natal']];
+function nacHol(y){const m=new Map();FIX.forEach(([d,n])=>m.set(y+'-'+d,n));const e=easter(y);m.set(addD(e,-48),'Carnaval');m.set(addD(e,-47),'Carnaval');m.set(addD(e,-2),'Sexta-feira Santa');m.set(addD(e,60),'Corpus Christi');return m}
+let HOL=new Map();
+function buildHol(years){HOL=new Map();if($('#hNac').checked)years.forEach(y=>nacHol(y).forEach((n,d)=>HOL.set(d,n)));
+  $('#hExtra').value.split(/\n/).forEach(l=>{const m=l.trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);if(m)HOL.set(m[3]+'-'+pad(m[2])+'-'+pad(m[1]),'Extra')})}
+
+/* ---------- estado ---------- */
+// registro agregado: [data, hora, seg, cluster, nivel1, nivel2, nivel3, nivel4, voz, banda, tv, qtd]
+let R=[],RAW=null,META={name:'',rows:0,demo:true},DATES=[],CUT={};
+const PRODS={G:{n:'GERAL',i:-1},V:{n:'LINHA',i:8},B:{n:'BANDA LARGA',i:9},T:{n:'TV',i:10}};
+let LVN=['Cluster','ES','Cidade','AT'],HDR=[],LVSEL=['W','H','Q','G'];
+try{const x=JSON.parse(store.get('eo_lv')||'null');if(Array.isArray(x)&&x.length===4)LVSEL=x}catch(e){}
+const BK=[{l:'0-6h',h:[0,1,2,3,4,5,6]}];for(let h=7;h<=19;h++)BK.push({l:h+'h',h:[h]});BK.push({l:'20-24h',h:[20,21,22,23]});
+
+/* ---------- multiselect ---------- */
+function MS(el,onChange){const o={vals:[],sel:new Set()};
+  el.innerHTML='<button type="button" class="msb"></button><div class="mp"><input type="search" placeholder="Buscar…"><div class="opts"></div></div>';
+  const b=el.querySelector('.msb'),q=el.querySelector('input'),box=el.querySelector('.opts');
+  const label=()=>{b.textContent=o.sel.size===0||o.sel.size===o.vals.length?'TODOS':o.sel.size===1?[...o.sel][0]:o.sel.size+' SELECIONADOS';b.title=o.sel.size?[...o.sel].join(', '):'Todos'};
+  const draw=()=>{const t=q.value.toUpperCase();box.innerHTML='<label><input type="checkbox" data-all '+(o.sel.size===0?'checked':'')+'> <b>TODOS</b></label>'+o.vals.filter(v=>v.toUpperCase().includes(t)).map(v=>'<label><input type="checkbox" value="'+esc(v)+'" '+(o.sel.has(v)?'checked':'')+'> '+esc(v)+'</label>').join('')};
+  b.onclick=e=>{e.stopPropagation();document.querySelectorAll('.ms.open').forEach(x=>x!==el&&x.classList.remove('open'));el.classList.toggle('open');draw();q.focus()};
+  q.oninput=draw;el.querySelector('.mp').onclick=e=>e.stopPropagation();
+  box.onchange=e=>{const c=e.target;if(c.hasAttribute('data-all'))o.sel.clear();else c.checked?o.sel.add(c.value):o.sel.delete(c.value);if(o.sel.size===o.vals.length)o.sel.clear();draw();label();onChange()};
+  o.set=v=>{o.vals=v;o.sel=new Set([...o.sel].filter(x=>v.includes(x)));label()};
+  o.has=v=>o.sel.size===0||o.sel.has(v);label();return o}
+document.addEventListener('click',()=>document.querySelectorAll('.ms.open').forEach(x=>x.classList.remove('open')));
+const msSeg=MS($('#msSeg'),()=>render()),msClu=MS($('#msClu'),()=>render());
+
+/* ---------- leitura da base ---------- */
+const NK=s=>String(s).normalize('NFD').replace(/[̀-ͯ]/g,'').trim().toUpperCase();
+const COLS=['DAT_REFERENCIA','HOR_REFERENCIA','NOM_SEGMENTO','NOM_CLUSTER','ES','CIDADE','AT','IND_VOZ','IND_BANDALARGA','IND_TV'];
+function pDate(v){if(v==null||v==='')return null;
+  if(v instanceof Date)return ymd(new Date(v.getTime()+432e5));
+  if(typeof v==='number'){const d=new Date(Date.UTC(1899,11,30)+Math.round(v)*864e5);return d.getUTCFullYear()+'-'+pad(d.getUTCMonth()+1)+'-'+pad(d.getUTCDate())}
+  const s=String(v).trim();let m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);if(m)return m[1]+'-'+pad(m[2])+'-'+pad(m[3]);
+  m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/);if(m)return(m[3].length===2?'20'+m[3]:m[3])+'-'+pad(m[2])+'-'+pad(m[1]);
+  m=s.match(/^(\d{4})(\d{2})(\d{2})$/);if(m)return m[1]+'-'+m[2]+'-'+m[3];return null}
+function pHour(v){if(v==null||v==='')return null;if(v instanceof Date)return v.getHours();
+  if(typeof v==='number')return v<1?Math.floor(v*24+1e-6):v>=100?Math.floor(v/100):Math.floor(v);
+  const m=String(v).match(/(\d{1,2})/);return m?+m[1]:null}
+const pInd=v=>{if(v==null)return 0;if(typeof v==='number')return v>0?1:0;const s=NK(v);return['1','S','SIM','Y','YES','TRUE','X','VERDADEIRO'].includes(s)?1:(parseFloat(s)>0?1:0)};
+const pNum=v=>typeof v==='number'?v:(parseFloat(String(v??'').replace(/\./g,'').replace(',','.'))||0);
+
+async function readFile(f){const buf=await f.arrayBuffer();
+  if(/\.(csv|txt)$/i.test(f.name)){let t=new TextDecoder('utf-8').decode(buf);if(t.includes(String.fromCharCode(65533)))t=new TextDecoder('windows-1252').decode(buf);
+    const fl=t.slice(0,t.indexOf('\n'));const FS=[';','\t','|',','].sort((a,b)=>fl.split(b).length-fl.split(a).length)[0];
+    return XLSX.read(t,{type:'string',FS,raw:true,cellDates:false})}
+  return XLSX.read(buf,{type:'array',cellDates:true,dense:true})}
+
+async function loadFiles(files){const P=$('#prog');let rows=[];HDR=[];
+  try{for(const f of files){P.textContent='Lendo '+f.name+' ('+nf.format(f.size/1024)+' KB)…';await new Promise(r=>setTimeout(r,20));
+      const wb=await readFile(f);let got=false;
+      for(const sn of wb.SheetNames){const js=XLSX.utils.sheet_to_json(wb.Sheets[sn],{defval:null,raw:true});if(!js.length)continue;
+        const km={};Object.keys(js[0]).forEach(k=>km[NK(k)]=k);if(!km.DAT_REFERENCIA)continue;
+        if(!HDR.length){const hr=(XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,range:0,defval:null})[0]||[]);HDR=hr.map((h,i)=>({l:XLSX.utils.encode_col(i),n:h==null?'':NK(h)})).filter(x=>x.n)}
+        js.forEach(r=>{const o={};for(const k in km)o[k]=r[km[k]];rows.push(o)});got=true}
+      if(!got)throw new Error('não achei a coluna DAT_REFERENCIA em '+f.name)}
+    const miss=COLS.filter(c=>!['ES','CIDADE','AT'].includes(c)&&!(c in rows[0]));
+    RAW=rows;META={name:[...files].map(f=>f.name).join(', '),rows:rows.length,demo:false,miss};fillLv();
+    const numc=Object.keys(rows[0]).filter(k=>!COLS.includes(k)&&rows.slice(0,300).some(r=>typeof r[k]==='number'||/^-?\d+([.,]\d+)?$/.test(String(r[k]??''))));
+    $('#fMed').innerHTML='<option value="">Contagem de linhas</option>'+numc.map(k=>'<option>'+esc(k)+'</option>').join('');
+    const pref=numc.find(k=>/QTD|QUANT|VOLUME|TOTAL/.test(k));if(pref)$('#fMed').value=pref;
+    P.textContent='Base lida: '+nf.format(rows.length)+' linhas'+(miss.length?' · colunas ausentes: '+miss.join(', '):'');
+    aggregate();}
+  catch(e){P.textContent='Erro: '+e.message}}
+
+function lvCols(){const fb=['NOM_CLUSTER','ES','CIDADE','AT'];return LVSEL.map((L,i)=>{const h=HDR.find(x=>x.l===L);return h?h.n:fb[i]})}
+function fillLv(){const box=$('#lvBox');if(!HDR.length){box.innerHTML='<p>Carregue a base para escolher as colunas.</p>';return}
+  box.innerHTML=LVSEL.map((L,i)=>'<div class="row"><span>Nível '+(i+1)+':</span><select data-lv="'+i+'">'+HDR.map(h=>'<option value="'+h.l+'"'+(h.l===L?' selected':'')+'>'+h.l+' · '+esc(h.n)+'</option>').join('')+'</select></div>').join('')}
+$('#lvBox').addEventListener('change',e=>{const i=e.target.dataset.lv;if(i==null)return;LVSEL[+i]=e.target.value;store.set('eo_lv',JSON.stringify(LVSEL));OPEN=new Set();if(RAW)aggregate()});
+function aggregate(){const med=$('#fMed').value,m=new Map();
+  const LC=lvCols();LVN=LC.slice();META.lvn=LVN;
+  for(const r of RAW){const d=pDate(r.DAT_REFERENCIA),h=pHour(r.HOR_REFERENCIA);if(!d||h==null||h<0||h>23)continue;
+    const a=[d,h,NK(r.NOM_SEGMENTO??'—'),NK(r.NOM_CLUSTER??'—'),...LC.map(c=>NK(r[c]??'—')),pInd(r.IND_VOZ),pInd(r.IND_BANDALARGA),pInd(r.IND_TV)];
+    const k=a.join('\u0001'),q=med?pNum(r[med]):1;const e=m.get(k);if(e)e[11]+=q;else{a.push(q);m.set(k,a)}}
+  setData([...m.values()]);
+  const ok=store.set('eo_base_v2',JSON.stringify({META,R}));if(!ok)$('#prog').textContent+=' · (base grande demais para ficar salva no navegador; recarregue o arquivo na próxima visita)'}
+
+function setData(rs){R=rs;const ds=new Set(),seg=new Set(),clu=new Set();CUT={};
+  for(const r of R){ds.add(r[0]);seg.add(r[2]);clu.add(r[3]);if((CUT[r[0]]??-1)<r[1])CUT[r[0]]=r[1]}
+  DATES=[...ds].sort().reverse();
+  buildHol([...new Set(DATES.map(d=>+d.slice(0,4)))]);
+  const cur=$('#fData').value,today=ymd(new Date()),opts=new Set(DATES);for(let i=0;i<7;i++)opts.add(addD(today,i));
+  const OPTS=[...opts].sort().reverse();
+  $('#fData').innerHTML=OPTS.map(d=>'<option value="'+d+'">'+br(d)+' ('+DOW[dow(d)]+')'+(d===today?' · hoje':'')+(HOL.has(d)?' · feriado':'')+(ds.has(d)?'':' · sem realizado')+'</option>').join('');
+  $('#fData').value=OPTS.includes(cur)?cur:today;
+  msSeg.set([...seg].sort());msClu.set([...clu].sort());
+  const rng=DATES.length?br(DATES[DATES.length-1])+' a '+br(DATES[0]):'sem datas';
+  $('#src').innerHTML=META.demo?'Dados de exemplo<span class="demo">EXEMPLO</span><br>carregue a base em ⏱':'Base: <b>'+esc(META.name)+'</b><br>'+nf.format(META.rows)+' linhas · '+rng;
+  renderHolList();render()}
+
+function renderHolList(){const ys=[...new Set(DATES.map(d=>d.slice(0,4)))];const l=[...HOL].filter(([d])=>ys.includes(d.slice(0,4))).sort();
+  $('#hList').textContent=l.length?'Considerados: '+l.map(([d,n])=>brs(d)+'/'+d.slice(2,4)+' '+n).join(' · '):''}
+
+/* ---------- cálculo ---------- */
+const LV=[4,5,6,7],SEP='\u0002';
+const nf1=new Intl.NumberFormat('pt-BR',{maximumFractionDigits:1});
+let OPEN=new Set(),TREES=[],CTX={},PID=[],EXP=[];
+function render(){const D=$('#fData').value;
+  if(!D){$('#out').innerHTML='<div class="tb"><div class="pbar">SEM DADOS</div><div class="empty">Carregue a base no botão ⏱.</div></div>';return}
+  const wd=dow(D),used=[],skip=[];
+  for(const x of DATES){if(x>=D||dow(x)!==wd)continue;if(used.length>=4)break;HOL.has(x)?skip.push(x):used.push(x)}
+  const cut=CUT[D]??-1,n=used.length||1,slot=new Map([[D,0]]);used.forEach(u=>slot.set(u,1));
+  const pv=$('#fProd').value,keys=pv==='ALL'?['G','V','B','T']:[pv];
+  TREES=keys.map(k=>{const pi=PRODS[k].i,nodes=new Map(),tot=new Float64Array(48);
+    for(const r of R){const s=slot.get(r[0]);if(s==null||!msSeg.has(r[2])||!msClu.has(r[3]))continue;if(pi>=0&&!r[pi])continue;
+      const o=s===0?r[1]:24+r[1],q=s===0?r[11]:r[11]/n;tot[o]+=q;let p='';
+      for(let l=0;l<4;l++){p=l?p+SEP+r[LV[l]]:r[LV[0]];let a=nodes.get(p);if(!a){a=new Float64Array(48);nodes.set(p,a)}a[o]+=q}}
+    const kids=new Map();for(const p of nodes.keys()){const i=p.lastIndexOf(SEP),par=i<0?'':p.slice(0,i);kids.has(par)||kids.set(par,[]);kids.get(par).push(p)}
+    const md=a=>{let t=0;for(let h=24;h<48;h++)t+=a[h];return t};
+    kids.forEach(l=>l.sort((x,y)=>md(nodes.get(y))-md(nodes.get(x))));
+    return{k,nodes,kids,tot}});
+  CTX={D,cut,used};
+  $('#chips').innerHTML='<span>'+br(D)+' ('+DOW[wd]+')'+(cut>=0?' · realizado até '+cut+'h':' · sem realizado')+' · média das '+DOWL[wd]+':</span>'+
+    used.map(u=>'<span class="chip">'+br(u)+'</span>').join('')+skip.map(s=>'<span class="chip hol" title="'+esc(HOL.get(s))+'">'+br(s)+' feriado</span>').join('')+
+    (used.length<4?'<span class="warn">Só '+used.length+' data(s) disponível(is) na base</span>':'')+(HOL.has(D)?'<span class="warn">A data escolhida é feriado</span>':'');
+  draw()}
+
+function draw(){const view=$('#fView').value,cut=CTX.cut;PID=[];EXP=[];
+  const sum=(a,o,hs)=>hs.reduce((t,h)=>t+a[o+h],0),ALL=[...Array(24).keys()],UP=ALL.filter(h=>h<=cut);
+  const vals=a=>BK.map(b=>{if(view==='med')return sum(a,24,b.h);const hs=b.h.filter(h=>h<=cut);return hs.length?sum(a,0,hs):null});
+  const row=(cls,lab,a,tog,pad)=>{const v=vals(a),m=sum(a,24,ALL),r=sum(a,0,UP);
+    return{html:'<tr class="'+cls+'"><td class="l" style="padding-left:'+pad+'px">'+tog+esc(lab)+'</td>'+v.map(x=>x==null?'<td class="z">-</td>':'<td class="n">'+nf.format(Math.round(x))+'</td>').join('')+
+      '<td class="n">'+nf.format(Math.round(m))+'</td><td class="rl">'+(cut<0?'-':nf.format(r))+'</td></tr>',v,m,r}};
+  const html=TREES.map(T=>{const out=[],ex=[];
+    const walk=(par,l)=>{for(const p of T.kids.get(par)||[]){const a=T.nodes.get(p),lab=p.slice(p.lastIndexOf(SEP)+1),has=l<3&&T.kids.has(p),op=OPEN.has(p);
+        const tog=has?'<button class="tg" data-i="'+(PID.push(p)-1)+'" aria-label="'+(op?'Recolher ':'Abrir ')+esc(lab)+'">'+(op?'▾':'▸')+'</button>':'<span class="tg0"></span>';
+        const o=row('l'+l,lab,a,tog,10+l*20);out.push(o.html);
+        const path=p.split(SEP);ex.push([...LVN.map((_,i)=>i<=l?path[i]:''),...o.v.map(x=>x==null?'-':Math.round(x)),Math.round(o.m),cut<0?'-':o.r]);
+        if(has&&op)walk(p,l+1)}};
+    walk('',0);const t=row('','TOTAL',T.tot,'<span class="tg0"></span>',10);
+    ex.push(['TOTAL','','','',...t.v.map(x=>x==null?'-':Math.round(x)),Math.round(t.m),cut<0?'-':t.r]);
+    EXP.push({t:PRODS[T.k].n,h:[...LVN,...BK.map(b=>b.l),'Média dia','Realizado'],r:ex});
+    return '<section class="tb"><div class="pbar">'+PRODS[T.k].n+' · '+(view==='med'?'MÉDIA (VOLUME)':'REALIZADO (VOLUME)')+'</div><div class="scroll"><table><thead><tr><th class="l">'+esc(LVN.join(' ▸ '))+'</th>'+BK.map(b=>'<th>'+b.l+'</th>').join('')+
+      '<th title="Média do dia inteiro (4 datas)">Média dia</th><th title="Volume realizado até a última hora com dado">Realizado</th></tr></thead><tbody>'+
+      (out.length?out.join(''):'<tr><td class="l" colspan="'+(BK.length+3)+'">Sem dados para os filtros.</td></tr>')+'</tbody><tfoot>'+t.html+'</tfoot></table></div></section>'}).join('');
+  $('#out').innerHTML=html;
+  $('#note').textContent='Valores em volume. '+(view==='med'?'Cada hora mostra a média das '+CTX.used.length+' datas acima.':'Cada hora mostra o volume de '+br(CTX.D)+'.')}
+$('#out').addEventListener('click',e=>{const b=e.target.closest('.tg');if(!b)return;const p=PID[+b.dataset.i];OPEN.has(p)?OPEN.delete(p):OPEN.add(p);draw()});
+function openTo(lv){OPEN=new Set();TREES.forEach(T=>{for(const p of T.nodes.keys())if(p.split(SEP).length<=lv)OPEN.add(p)});draw()}
+
+/* ---------- exportação ---------- */
+$('#bXls').onclick=()=>{if(!EXP.length)return;try{const wb=XLSX.utils.book_new();
+    EXP.forEach(e=>XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([e.h,...e.r]),e.t.slice(0,30)));
+    XLSX.writeFile(wb,'Entrante_Online_'+$('#fData').value+'.xlsx')}
+  catch(e){}
+  const tsv=EXP.map(e=>[e.t,e.h.join('\t'),...e.r.map(r=>r.join('\t'))].join('\n')).join('\n\n');
+  if(navigator.clipboard)navigator.clipboard.writeText(tsv).then(()=>{$('#note').textContent='Tabela copiada — cole no Excel. (Aqui o download pode ser bloqueado; no GitHub o .xlsx baixa normalmente.)'}).catch(()=>{})};
+
+/* ---------- eventos ---------- */
+['#fData','#fProd'].forEach(s=>$(s).onchange=render);$('#fView').onchange=draw;$('#fOpen').onchange=()=>openTo(+$('#fOpen').value);
+$('#bApply').onclick=render;
+$('#bCfg').onclick=()=>$('#cfg').classList.toggle('open');
+$('#fMed').onchange=()=>RAW&&aggregate();
+const saveHol=()=>{store.set('eo_hol',JSON.stringify({nac:$('#hNac').checked,extra:$('#hExtra').value}));setData(R)};
+$('#hNac').onchange=saveHol;$('#hExtra').onchange=saveHol;
+const drop=$('#drop'),fi=$('#file');
+fi.onchange=()=>fi.files.length&&loadFiles(fi.files);
+drop.ondragover=e=>{e.preventDefault();drop.classList.add('on')};drop.ondragleave=()=>drop.classList.remove('on');
+drop.ondrop=e=>{e.preventDefault();drop.classList.remove('on');e.dataTransfer.files.length&&loadFiles(e.dataTransfer.files)};
+
+/* ---------- dados de exemplo ---------- */
+function demo(){let s=7;const rnd=()=>(s=(s*16807)%2147483647)/2147483647;
+  const CL={'ABC':[['SANTO ANDRE',['ES SANTO ANDRE','AT-SAN-01','AT-SAN-02']],['SAO BERNARDO DO CAMPO',['ES SBC','AT-SBC-01','AT-SBC-02']],['DIADEMA',['ES DIADEMA','AT-DIA-01']]],
+    'MOGI DAS CRUZES':[['MOGI DAS CRUZES',['ES MOGI','AT-MOG-01','AT-MOG-02']],['SUZANO',['ES SUZANO','AT-SUZ-01']]]};
+  const SH=[.2,.1,.1,.1,.2,.4,.9,1.6,3,4,4.5,4.6,4.2,4.4,4.5,4.3,4,3.5,3,2,1.4,1,.6,.3],SEG=[['VAREJO',1],['PREMIUM',.45],['EMPRESAS',.25]],CB=[[1,0,0,.25],[0,1,0,.35],[1,1,0,.2],[0,1,1,.12],[1,1,1,.08]];
+  const today=ymd(new Date()),out=[];
+  for(let k=62;k>=0;k--){const d=addD(today,-k),w=dow(d);if(w===0)continue;const dayF=(w===6?.55:1)*(.9+rnd()*.2);
+    for(const c in CL)for(const[cid,[es,...ats]]of CL[c])for(const at of ats)for(const[sg,sf]of SEG)for(const[v,b,t,cf]of CB)for(let h=0;h<24;h++){
+      if(k===0&&h>18)continue;const q=Math.round(SH[h]*sf*cf*dayF*(k===0?1.15:1)*(c==='ABC'?5:4)*(.6+rnd()*.8));if(q>0)out.push([d,h,sg,c,c,es,cid,at,v,b,t,q])}}
+  return out}
+
+/* ---------- início ---------- */
+try{const h=JSON.parse(store.get('eo_hol')||'null');if(h){$('#hNac').checked=h.nac;$('#hExtra').value=h.extra||''}}catch(e){}
+async function boot(){
+  try{const r=await fetch('dados.json',{cache:'no-store'});if(r.ok){const j=await r.json(),D=j.dims;
+      R=j.r.map(x=>[D[0][x[0]],x[1],D[1][x[2]],D[2][x[3]],D[3][x[4]],D[4][x[5]],D[5][x[6]],D[6][x[7]],(x[8]>>2)&1,(x[8]>>1)&1,x[8]&1,x[9]]);
+      META={name:j.name,rows:j.rows,demo:false};LVN=j.lvn;setData(R);return}}catch(e){}
+  for(const f of['base.xlsx','base.csv']){try{const r=await fetch(f,{cache:'no-store'});if(r.ok){const b=await r.blob();await loadFiles([new File([b],f)]);return}}catch(e){}}
+  try{const s=JSON.parse(store.get('eo_base_v2')||'null');if(s&&s.R&&s.R.length){META=s.META;if(META.lvn)LVN=META.lvn;setData(s.R);return}}catch(e){}
+  META={demo:true};LVN=['Cluster','ES','Cidade','AT'];setData(demo())}
+if(window.XLSX)boot();else{$('#src').textContent='Não consegui carregar a biblioteca de leitura de Excel.';META={demo:true};LVN=['Cluster','ES','Cidade','AT'];setData(demo())}
+}
+</script>
+</body>
+</html>
