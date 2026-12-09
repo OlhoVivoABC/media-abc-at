@@ -151,13 +151,14 @@ function pDate(v){if(v==null||v==='')return null;if(v instanceof Date)return ymd
   m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/);if(m)return(m[3].length===2?'20'+m[3]:m[3])+'-'+pad(m[2])+'-'+pad(m[1]);return null}
 function pHour(v){if(v==null||v==='')return null;if(v instanceof Date)return v.getHours();if(typeof v==='number')return v<1?Math.floor(v*24+1e-6):Math.floor(v);const m=String(v).match(/(\d{1,2})/);return m?+m[1]:null}
 const pInd=v=>{const s=NK(v);return['1','S','SIM','Y','TRUE','X'].includes(s)||parseFloat(s)>0?1:0};
+const fac=(c,f)=>{c=String(c??'').trim();f=String(f??'').trim();return c||f?c+'-F#'+f:'(sem cabo/fibra)'};
 async function readFile(f){const buf=await f.arrayBuffer();
   if(/\.(csv|txt)$/i.test(f.name)){let t=new TextDecoder('utf-8').decode(buf);if(t.includes(String.fromCharCode(65533)))t=new TextDecoder('windows-1252').decode(buf);
     const fl=t.slice(0,t.indexOf('\n'));const FS=[';','\t','|',','].sort((a,b)=>fl.split(b).length-fl.split(a).length)[0];
     return XLSX.read(t,{type:'string',FS,raw:true})}
   return XLSX.read(buf,{type:'array',cellDates:true,dense:true})}
 
-/* estado — registro: [data,hora,seg,cluster,es,cidade,at,voz,banda,tv,qtd] */
+/* estado — registro: [data,hora,seg,cluster,es,cidade,at,voz,banda,tv,qtd,fac] */
 let B=[],PAR=[],DATES=[];
 const PR=[['V','Linha',7],['B','Banda larga',8],['T','TV',9]];
 
@@ -177,10 +178,10 @@ async function loadFiles(files){const st=$('#status');st.textContent='Lendo arqu
       for(const sn of wb.SheetNames){const js=XLSX.utils.sheet_to_json(wb.Sheets[sn],{defval:null,raw:true});if(!js.length)continue;
         const km={};Object.keys(js[0]).forEach(k=>km[NK(k)]=k);if(!km.DAT_REFERENCIA)continue;const g=(r,c)=>r[km[c]];
         for(const r of js){const d=pDate(g(r,'DAT_REFERENCIA')),h=pHour(g(r,'HOR_REFERENCIA'));if(!d||h==null||h<0||h>23)continue;
-          rows.push([d,h,NK(g(r,'NOM_SEGMENTO')),NK(g(r,'NOM_CLUSTER')),NK(g(r,'ES')),NK(g(r,'CIDADE')),NK(g(r,'AT')),pInd(g(r,'IND_VOZ')),pInd(g(r,'IND_BANDALARGA')),pInd(g(r,'IND_TV')),1])}}}
+          rows.push([d,h,NK(g(r,'NOM_SEGMENTO')),NK(g(r,'NOM_CLUSTER')),NK(g(r,'ES')),NK(g(r,'CIDADE')),NK(g(r,'AT')),pInd(g(r,'IND_VOZ')),pInd(g(r,'IND_BANDALARGA')),pInd(g(r,'IND_TV')),1,fac(g(r,'CABO'),g(r,'FIBRA'))])}}}
     if(!rows.length)throw new Error('não achei DAT_REFERENCIA / HOR_REFERENCIA no arquivo');
     const D=rows.reduce((a,r)=>r[0]>a?r[0]:a,'');const m=new Map();
-    for(const r of rows){if(r[0]!==D)continue;const k=r.slice(0,10).join('|');const e=m.get(k);if(e)e[10]++;else m.set(k,r)}
+    for(const r of rows){if(r[0]!==D)continue;const k=r.slice(0,10).join('|')+'|'+r[11];const e=m.get(k);if(e)e[10]++;else m.set(k,r)}
     PAR=[...m.values()];store.set('eo_parcial',JSON.stringify(PAR));buildHol([+D.slice(0,4)]);fillFilters();run()}
   catch(e){st.innerHTML='<span class="err">Erro: '+esc(e.message)+'</span>'}}
 
@@ -197,6 +198,8 @@ function run(){const st=$('#status');
     PR.forEach(([k,l,i])=>{if(r[i])add('prod',l,isR,h,q)});add('clu',r[3],isR,h,q);add('cid',r[5],isR,h,q,r[3]);add('at',r[3]+'|'+r[4]+'|'+r[6],isR,h,q,{at:r[6],es:r[4],cid:r[5],clu:r[3]})};
   for(const r of B)if(U.has(r[0]))feed(r,false);
   for(const r of PAR)feed(r,true);
+  const FAC=new Map();for(const r of PAR){if(!ok(r))continue;const k=r[11]||'(sem cabo/fibra)';let o=FAC.get(k);if(!o){o={k,R:0,last:-1,meta:new Map()};FAC.set(k,o)}o.R+=r[10];o.last=Math.max(o.last,r[1]);const mk=r[6]+' · '+r[5];o.meta.set(mk,(o.meta.get(mk)||0)+r[10])}
+  const facs=[...FAC.values()].sort((a,b)=>b.R-a.R||a.k.localeCompare(b.k));
   const S=o=>{let R=0,M=0,MD=0;for(let h=0;h<24;h++){MD+=o.m[h];if(h<=C){R+=o.r[h];M+=o.m[h]}}return{R,M,MD,dif:R-M,pct:M>=1?R/M-1:null,proj:M>0?R/M*MD:R}};
   const T=groups.tot.get('Total')||{r:new Float64Array(24),m:new Float64Array(24)},ts=S(T);
   LAST={D,cut,C,excl,T};
@@ -230,6 +233,7 @@ function run(){const st=$('#status');
   if(dn(cids).length)I.push([0,'Abaixo da média: '+dn(cids).map(c=>'<b>'+esc(c.k)+'</b> '+D_(c.dif)+' ('+P(c.pct)+')').join(' · ')+'.']);
   if(up(ats).length)I.push([1,'ATs que mais desviam: '+ats.filter(x=>x.dif>=1).slice(0,5).map(x=>'<b>'+atLab(x)+'</b> '+D_(x.dif)).join(' · ')+'.']);
   I.push([T.r[pk]>T.m[pk],'Pico de entrante às <b>'+pk+'h</b> com <b>'+N(T.r[pk])+'</b> (média da hora: '+N(T.m[pk])+')'+(pkd>0?'. Maior estouro às <b>'+pkh+'h</b>: '+D_(pkd)+' acima da média.':'. Nenhuma hora acima da média até agora.')]);
+  const fTop=facs.filter(x=>x.R>=2&&x.k!=='(sem cabo/fibra)').slice(0,3);if(fTop.length)I.push([fTop[0].R>=3,'FACs com mais entrante: '+fTop.map(x=>'<b>'+esc(x.k)+'</b> ('+N(x.R)+')').join(' · ')+'.']);
   if(used.length<4)I.push([1,'Atenção: só '+used.length+' data(s) de '+DOWL[wd]+' na base; a média está menos confiável.']);
   $('#ins').innerHTML=I.map(([a,t])=>'<li class="'+(a?'a':'')+'">'+t+'</li>').join('');
 
@@ -243,8 +247,12 @@ function run(){const st=$('#status');
     tbl('Por cluster','Cluster',clus,x=>esc(x.k))+
     tbl('Cidades — do maior para o menor desvio','Cidade',cids.filter(x=>Math.abs(x.dif)>=0.5).sort((a,b)=>b.dif-a.dif),x=>esc(x.k)+'<small>'+esc(x.meta)+'</small>')+
     tbl('ATs — do maior para o menor desvio','AT',ats.filter(x=>Math.abs(x.dif)>=0.5).sort((a,b)=>b.dif-a.dif),x=>esc(x.meta.at)+'<small>'+esc(x.meta.es)+' · '+esc(x.meta.cid)+'</small>')+
-    tbl('Por hora','Hora',hrs.reverse(),x=>x.h+'h'+(x.h>C?'<small>incompleta</small>':''));
+    tbl('Por hora','Hora',hrs.reverse(),x=>x.h+'h'+(x.h>C?'<small>incompleta</small>':''))+facTbl(facs,ts);
   drawChart()}
+function facTbl(a,ts){const tot=a.reduce((t,x)=>t+x.R,0)||1,mx=Math.max(1,...a.map(x=>x.R));
+  return '<section class="card"><h2>Por FAC <span style="font-weight:400;color:var(--mute);font-size:12.5px">(CABO-F#FIBRA, do maior para o menor entrante)</span></h2><div class="scroll"><table><thead><tr><th>FAC</th><th>Entrante</th><th>% do dia</th><th>Últ. hora</th></tr></thead><tbody>'+
+  (a.length?a.map(x=>{const m=[...x.meta].sort((p,q)=>q[1]-p[1])[0];return '<tr><td>'+esc(x.k)+'<small>'+esc(m?m[0]:'')+'</small></td><td><div class="bw"><i style="width:'+Math.round(x.R/mx*60)+'px;background:var(--p)"></i><b>'+N(x.R)+'</b></div></td><td>'+(x.R/tot*100).toFixed(1).replace('.',',')+'%</td><td>'+x.last+'h</td></tr>'}).join(''):'<tr><td colspan="4" class="empty">O arquivo não tem as colunas CABO e FIBRA</td></tr>')+
+  '</tbody></table></div></section>'}
 
 /* gráfico */
 const svg=$('#chart');
