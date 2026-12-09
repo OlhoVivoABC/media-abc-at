@@ -102,6 +102,7 @@ h2{font-size:15px;margin:0 0 10px;color:var(--p)}
 </div>
 
 <style>
+.grid .scroll{max-height:560px;overflow:auto}.grid thead th{position:sticky;top:0}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:12px;margin-top:12px}
 table{border-collapse:collapse;width:100%;font-size:13px}
 th,td{border-bottom:1px solid var(--line);padding:7px 8px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -240,8 +241,8 @@ function run(){const st=$('#status');
   $('#tabs').innerHTML=
     tbl('Por produto','Produto',prods,x=>esc(x.k))+
     tbl('Por cluster','Cluster',clus,x=>esc(x.k))+
-    tbl('Cidades — maiores desvios','Cidade',cids.filter(x=>Math.abs(x.dif)>=0.5).sort((a,b)=>Math.abs(b.dif)-Math.abs(a.dif)).slice(0,12),x=>esc(x.k)+'<small>'+esc(x.meta)+'</small>')+
-    tbl('ATs — maiores desvios','AT',ats.filter(x=>Math.abs(x.dif)>=0.5).sort((a,b)=>Math.abs(b.dif)-Math.abs(a.dif)).slice(0,15),x=>esc(x.meta.at)+'<small>'+esc(x.meta.es)+' · '+esc(x.meta.cid)+'</small>')+
+    tbl('Cidades — do maior para o menor desvio','Cidade',cids.filter(x=>Math.abs(x.dif)>=0.5).sort((a,b)=>b.dif-a.dif),x=>esc(x.k)+'<small>'+esc(x.meta)+'</small>')+
+    tbl('ATs — do maior para o menor desvio','AT',ats.filter(x=>Math.abs(x.dif)>=0.5).sort((a,b)=>b.dif-a.dif),x=>esc(x.meta.at)+'<small>'+esc(x.meta.es)+' · '+esc(x.meta.cid)+'</small>')+
     tbl('Por hora','Hora',hrs.reverse(),x=>x.h+'h'+(x.h>C?'<small>incompleta</small>':''));
   drawChart()}
 
