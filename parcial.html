@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Entrante Online — Parcial do dia</title>
+<meta name="claude:search" content="Tela de parcial do dia do Entrante Online: recebe o arquivo do dia com dados até a hora atual e compara o entrante real com a média das quatro últimas datas do mesmo dia da semana. Mostra desvio geral, por produto (linha, banda larga, TV), cluster, cidade e AT, pico por hora e uma lista de insights automáticos. Visual corporativo roxo e magenta.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@800&family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: leitura rápida de operação: quanto entrou, contra o quê, onde está o desvio
+   IDEA: boletim de acompanhamento horário da sala de controle
+   PICTURE: gráfico hora a hora real (barras roxas) vs média (linha magenta)
+   COLOUR and TYPE: 60% branco/cinza, 30% roxo #660099, 10% magenta #E6007E; Montserrat no logo, Open Sans no resto
+   LAYOUT: cabeçalho roxo, carga + filtros, KPIs, gráfico + insights, tabelas por recorte */
+:root{color-scheme:light dark;--bg:light-dark(#f2f2f4,#141018);--card:light-dark(#FFFFFF,#1d1724);--ink:light-dark(#2b2233,#ece6f1);--mute:light-dark(#6e6678,#a69bb2);--line:light-dark(#e3dfe8,#33293d);--head:light-dark(#f4f1f7,#261e2f);--p:#660099;--m:#E6007E;--up:light-dark(#E6007E,#ff5cae);--dn:light-dark(#2f8f3a,#6fcf68);--soft:light-dark(#e9dcf2,#3a2a48)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 "Open Sans",system-ui,sans-serif;overflow-x:clip}
+button,select,input{font:inherit;color:inherit}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:flex;align-items:center;gap:14px;padding:16px max(2vw,12px);background:var(--p);color:#fff;border-bottom:4px solid var(--m);flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;font:800 15px Montserrat,sans-serif;opacity:.95}
+.brand b{font-size:26px;letter-spacing:-.5px}
+.top .sp{flex:1}
+.back{color:#fff;text-decoration:none;border:1px solid rgba(255,255,255,.5);border-radius:20px;padding:6px 14px;font-weight:600;font-size:13px}
+.back:hover{background:rgba(255,255,255,.12)}
+</style>
+<header class="top">
+  <div class="brand"><b>vivo</b><span>· Entrante Online · Parcial do dia</span></div>
+  <div class="sp"></div>
+  <a class="back" href="index.html">← Média 4 semanas</a>
+</header>
+
+<style>
+main{padding:12px max(1vw,8px) 40px;max-width:1500px;margin:0 auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:14px}
+.bar{display:flex;flex-wrap:wrap;gap:10px 12px;align-items:flex-end}
+.f{display:flex;flex-direction:column;gap:2px}
+.f label{font-size:12px;color:var(--mute)}
+.f select{height:36px;border:1px solid light-dark(#cfc6d8,#3f3349);background:var(--card);border-radius:3px;padding:0 8px;font-size:13px;min-width:150px;text-transform:uppercase}
+.up{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 16px;border-radius:3px;background:var(--p);color:#fff;font-weight:700;cursor:pointer;border:0}
+.up:hover{background:#7a1fb0}
+.up:focus-within,.f select:focus-visible{outline:2px solid var(--m);outline-offset:2px}
+.chk{display:flex;gap:6px;align-items:center;font-size:13px;height:36px}
+.status{margin-top:10px;font-size:13px;color:var(--mute);display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.status b{color:var(--ink)}
+.chip{border:1px solid light-dark(#d8c2e6,#4a2a5e);background:var(--head);border-radius:12px;padding:1px 9px;color:var(--ink);white-space:nowrap}
+.chip.hol{text-decoration:line-through;color:var(--mute)}
+.ok{color:var(--p);font-weight:700}.err{color:var(--up);font-weight:700}
+.drop.on{outline:3px dashed var(--m);outline-offset:4px}
+</style>
+<main>
+<section class="card drop" id="drop">
+  <div class="bar">
+    <label class="up">⬆ Subir parcial do dia<input type="file" id="file" multiple accept=".csv,.txt,.xlsx,.xlsb,.xls" hidden></label>
+    <div class="f"><label for="fSeg">Segmento</label><select id="fSeg"><option value="">Todos</option></select></div>
+    <div class="f"><label for="fClu">Cluster</label><select id="fClu"><option value="">Todos</option></select></div>
+    <label class="chk"><input type="checkbox" id="fLast" checked> Desconsiderar a última hora (incompleta)</label>
+  </div>
+  <div class="status" id="status">Carregando a base de médias…</div>
+</section>
+
+<style>
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:10px;margin-top:12px}
+.k{background:var(--card);border:1px solid var(--line);border-top:4px solid var(--p);border-radius:4px;padding:12px 14px}
+.k.hl{border-top-color:var(--m)}
+.k small{display:block;color:var(--mute);font-size:12.5px}
+.k strong{display:block;font-size:clamp(24px,3vw,34px);line-height:1.15;font-weight:700;font-variant-numeric:tabular-nums}
+.k span{font-size:12.5px;color:var(--mute)}
+.pos{color:var(--up)!important}.neg{color:var(--dn)!important}
+</style>
+<div class="kpis" id="kpis"></div>
+
+<style>
+.two{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:12px;margin-top:12px}
+@media(max-width:900px){.two{grid-template-columns:minmax(0,1fr)}}
+h2{font-size:15px;margin:0 0 10px;color:var(--p)}
+@media(prefers-color-scheme:dark){h2{color:#c99be6}}
+:root[data-theme=dark] h2{color:#c99be6}:root[data-theme=light] h2{color:var(--p)}
+.fig{position:relative;min-height:320px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.leg{display:flex;gap:14px;font-size:12.5px;color:var(--mute);margin-bottom:6px}
+.leg i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.ins{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:10px}
+.ins li{padding:10px 12px;border-left:4px solid var(--p);background:var(--head);border-radius:0 4px 4px 0;font-size:13.5px}
+.ins li.a{border-left-color:var(--m)}
+.ins b{font-weight:700}
+.empty{padding:28px;text-align:center;color:var(--mute)}
+</style>
+<div class="two">
+  <section class="card"><h2>Entrante por hora — real × média</h2>
+    <div class="leg"><span><i style="background:var(--p)"></i>Real do dia</span><span><i style="background:var(--m)"></i>Média 4 semanas</span><span><i style="background:var(--soft)"></i>Hora excluída / futura</span></div>
+    <div class="fig"><svg id="chart" role="img" aria-label="Gráfico de entrante por hora, real contra média"></svg></div>
+  </section>
+  <section class="card"><h2>Insights</h2><ul class="ins" id="ins"><li>Suba o arquivo do dia para gerar os insights.</li></ul></section>
+</div>
+
+<style>
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:12px;margin-top:12px}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{border-bottom:1px solid var(--line);padding:7px 8px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+th{background:var(--head);font-weight:600;font-size:12px;color:var(--mute)}
+th:first-child,td:first-child{text-align:left;white-space:normal}
+td:first-child{font-weight:600}
+td small{display:block;font-weight:400;color:var(--mute);font-size:11.5px}
+.bw{display:flex;align-items:center;gap:6px;justify-content:flex-end}
+.bw i{display:block;height:8px;border-radius:2px;background:var(--m);opacity:.75}
+.bw i.n{background:var(--dn)}
+</style>
+<div class="grid" id="tabs"></div>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const pd=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const addD=(s,n)=>{const d=pd(s);d.setDate(d.getDate()+n);return ymd(d)};
+const dow=s=>pd(s).getDay();
+const DOW=['domingo','segunda','terça','quarta','quinta','sexta','sábado'],DOWL=['domingos','segundas-feiras','terças-feiras','quartas-feiras','quintas-feiras','sextas-feiras','sábados'];
+const br=s=>{const[y,m,d]=s.split('-');return d+'/'+m+'/'+y};
+const nf=new Intl.NumberFormat('pt-BR',{maximumFractionDigits:0});
+const N=v=>nf.format(Math.round(v));
+const P=v=>v==null?'—':(v>0?'+':'')+(v*100).toFixed(1).replace('.',',')+'%';
+const D_=v=>{const r=Math.round(v);return r>0?'+'+nf.format(r):r<0?nf.format(r):'0'};
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+
+/* feriados (mesma regra do painel de média) */
+function easter(y){const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),mo=Math.floor((h+l-7*m+114)/31),da=((h+l-7*m+114)%31)+1;return ymd(new Date(y,mo-1,da))}
+const FIX=[['01-01','Confraternização'],['04-21','Tiradentes'],['05-01','Dia do Trabalho'],['07-09','Rev. Constitucionalista'],['09-07','Independência'],['10-12','N. Sra. Aparecida'],['11-02','Finados'],['11-15','Proclamação da República'],['11-20','Consciência Negra'],['12-25','Natal']];
+const HOL=new Map();
+function buildHol(years){let cfg={nac:true,extra:''};try{cfg=JSON.parse(store.get('eo_hol')||'null')||cfg}catch(e){}
+  if(cfg.nac!==false)years.forEach(y=>{FIX.forEach(([d,n])=>HOL.set(y+'-'+d,n));const e=easter(y);HOL.set(addD(e,-48),'Carnaval');HOL.set(addD(e,-47),'Carnaval');HOL.set(addD(e,-2),'Sexta-feira Santa');HOL.set(addD(e,60),'Corpus Christi')});
+  String(cfg.extra||'').split(/\n/).forEach(l=>{const m=l.trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);if(m)HOL.set(m[3]+'-'+pad(m[2])+'-'+pad(m[1]),'Feriado extra')})}
+
+/* leitura */
+const NK=s=>String(s??'').normalize('NFD').replace(/[̀-ͯ]/g,'').trim().toUpperCase()||'—';
+function pDate(v){if(v==null||v==='')return null;if(v instanceof Date)return ymd(new Date(v.getTime()+432e5));
+  if(typeof v==='number'){const d=new Date(Date.UTC(1899,11,30)+Math.round(v)*864e5);return d.getUTCFullYear()+'-'+pad(d.getUTCMonth()+1)+'-'+pad(d.getUTCDate())}
+  const s=String(v).trim();let m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);if(m)return m[1]+'-'+pad(m[2])+'-'+pad(m[3]);
+  m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/);if(m)return(m[3].length===2?'20'+m[3]:m[3])+'-'+pad(m[2])+'-'+pad(m[1]);return null}
+function pHour(v){if(v==null||v==='')return null;if(v instanceof Date)return v.getHours();if(typeof v==='number')return v<1?Math.floor(v*24+1e-6):Math.floor(v);const m=String(v).match(/(\d{1,2})/);return m?+m[1]:null}
+const pInd=v=>{const s=NK(v);return['1','S','SIM','Y','TRUE','X'].includes(s)||parseFloat(s)>0?1:0};
+async function readFile(f){const buf=await f.arrayBuffer();
+  if(/\.(csv|txt)$/i.test(f.name)){let t=new TextDecoder('utf-8').decode(buf);if(t.includes(String.fromCharCode(65533)))t=new TextDecoder('windows-1252').decode(buf);
+    const fl=t.slice(0,t.indexOf('\n'));const FS=[';','\t','|',','].sort((a,b)=>fl.split(b).length-fl.split(a).length)[0];
+    return XLSX.read(t,{type:'string',FS,raw:true})}
+  return XLSX.read(buf,{type:'array',cellDates:true,dense:true})}
+
+/* estado — registro: [data,hora,seg,cluster,es,cidade,at,voz,banda,tv,qtd] */
+let B=[],PAR=[],DATES=[];
+const PR=[['V','Linha',7],['B','Banda larga',8],['T','TV',9]];
+
+async function loadBase(){try{const r=await fetch('dados.json',{cache:'no-store'});if(!r.ok)throw 0;const j=await r.json(),D=j.dims;
+    B=j.r.map(x=>[D[0][x[0]],x[1],D[1][x[2]],D[2][x[3]],D[4][x[5]],D[5][x[6]],D[6][x[7]],(x[8]>>2)&1,(x[8]>>1)&1,x[8]&1,x[9]]);
+    DATES=[...new Set(B.map(r=>r[0]))].sort().reverse();buildHol([...new Set(DATES.map(d=>+d.slice(0,4)))].concat(new Date().getFullYear()));
+    fillFilters();try{const s=JSON.parse(store.get('eo_parcial')||'null');if(s&&s.length)PAR=s}catch(e){}
+    run()}
+  catch(e){$('#status').innerHTML='<span class="err">Não encontrei a base de médias (dados.json) ao lado desta página.</span>'}}
+
+function fillFilters(){const all=B.concat(PAR),seg=[...new Set(all.map(r=>r[2]))].sort(),clu=[...new Set(all.map(r=>r[3]))].sort();
+  const keep=(sel,vals)=>{const c=sel.value;sel.innerHTML='<option value="">Todos</option>'+vals.map(v=>'<option>'+esc(v)+'</option>').join('');sel.value=vals.includes(c)?c:''};
+  keep($('#fSeg'),seg);keep($('#fClu'),clu)}
+
+async function loadFiles(files){const st=$('#status');st.textContent='Lendo arquivo…';const rows=[];
+  try{for(const f of files){const wb=await readFile(f);
+      for(const sn of wb.SheetNames){const js=XLSX.utils.sheet_to_json(wb.Sheets[sn],{defval:null,raw:true});if(!js.length)continue;
+        const km={};Object.keys(js[0]).forEach(k=>km[NK(k)]=k);if(!km.DAT_REFERENCIA)continue;const g=(r,c)=>r[km[c]];
+        for(const r of js){const d=pDate(g(r,'DAT_REFERENCIA')),h=pHour(g(r,'HOR_REFERENCIA'));if(!d||h==null||h<0||h>23)continue;
+          rows.push([d,h,NK(g(r,'NOM_SEGMENTO')),NK(g(r,'NOM_CLUSTER')),NK(g(r,'ES')),NK(g(r,'CIDADE')),NK(g(r,'AT')),pInd(g(r,'IND_VOZ')),pInd(g(r,'IND_BANDALARGA')),pInd(g(r,'IND_TV')),1])}}}
+    if(!rows.length)throw new Error('não achei DAT_REFERENCIA / HOR_REFERENCIA no arquivo');
+    const D=rows.reduce((a,r)=>r[0]>a?r[0]:a,'');const m=new Map();
+    for(const r of rows){if(r[0]!==D)continue;const k=r.slice(0,10).join('|');const e=m.get(k);if(e)e[10]++;else m.set(k,r)}
+    PAR=[...m.values()];store.set('eo_parcial',JSON.stringify(PAR));buildHol([+D.slice(0,4)]);fillFilters();run()}
+  catch(e){st.innerHTML='<span class="err">Erro: '+esc(e.message)+'</span>'}}
+
+/* cálculo */
+let LAST=null;
+function run(){const st=$('#status');
+  if(!PAR.length){st.innerHTML='Suba o arquivo do dia (mesmo layout dos CSVs da pasta Média). A média usa a base já carregada no painel.';$('#kpis').innerHTML='';$('#tabs').innerHTML='';drawChart();return}
+  const D=PAR[0][0],wd=dow(D),cut=PAR.reduce((a,r)=>Math.max(a,r[1]),0),excl=$('#fLast').checked&&cut>0,C=excl?cut-1:cut;
+  const used=[],skip=[];for(const x of DATES){if(x>=D||dow(x)!==wd)continue;if(used.length>=4)break;HOL.has(x)?skip.push(x):used.push(x)}
+  const n=used.length||1,U=new Set(used),sg=$('#fSeg').value,cl=$('#fClu').value,ok=r=>(!sg||r[2]===sg)&&(!cl||r[3]===cl);
+  const groups={tot:new Map(),prod:new Map(),clu:new Map(),cid:new Map(),at:new Map()};
+  const add=(g,k,isR,h,q,meta)=>{let o=groups[g].get(k);if(!o){o={r:new Float64Array(24),m:new Float64Array(24),meta};groups[g].set(k,o)}(isR?o.r:o.m)[h]+=isR?q:q/n};
+  const feed=(r,isR)=>{if(!ok(r))return;const h=r[1],q=r[10];add('tot','Total',isR,h,q);
+    PR.forEach(([k,l,i])=>{if(r[i])add('prod',l,isR,h,q)});add('clu',r[3],isR,h,q);add('cid',r[5],isR,h,q,r[3]);add('at',r[3]+'|'+r[4]+'|'+r[6],isR,h,q,{at:r[6],es:r[4],cid:r[5],clu:r[3]})};
+  for(const r of B)if(U.has(r[0]))feed(r,false);
+  for(const r of PAR)feed(r,true);
+  const S=o=>{let R=0,M=0,MD=0;for(let h=0;h<24;h++){MD+=o.m[h];if(h<=C){R+=o.r[h];M+=o.m[h]}}return{R,M,MD,dif:R-M,pct:M>=1?R/M-1:null,proj:M>0?R/M*MD:R}};
+  const T=groups.tot.get('Total')||{r:new Float64Array(24),m:new Float64Array(24)},ts=S(T);
+  LAST={D,cut,C,excl,T};
+
+  st.innerHTML='<span class="ok">Parcial carregada com sucesso</span> · <b>'+DOW[wd]+' '+br(D)+'</b> · dados até <b>'+cut+'h</b>'+(excl?' (comparando até '+C+'h)':'')+' · média das '+DOWL[wd]+':'+
+    used.map(u=>'<span class="chip">'+br(u)+'</span>').join('')+skip.map(s=>'<span class="chip hol">'+br(s)+'</span>').join('')+(HOL.has(D)?' <span class="err">· o dia carregado é feriado</span>':'');
+
+  // pico
+  let pk=0,pkd=-1e9,pkh=0;for(let h=0;h<=cut;h++){if(T.r[h]>T.r[pk])pk=h;const d=T.r[h]-T.m[h];if(h<=C&&d>pkd){pkd=d;pkh=h}}
+  const cls=v=>v==null||Math.abs(v)<1e-9?'':v>0?'pos':'neg';
+  $('#kpis').innerHTML=[
+    ['Entrante real até '+C+'h',N(ts.R),'média no mesmo horário: '+N(ts.M),''],
+    ['Real × média',P(ts.pct),D_(ts.dif)+' entrantes',cls(ts.pct),1],
+    ['Projeção do dia',N(ts.proj),'média do dia: '+N(ts.MD),cls(ts.proj-ts.MD)],
+    ['Pico de entrante',pk+'h',N(T.r[pk])+' real · média '+N(T.m[pk])+(pk>C?' (hora incompleta)':''),''],
+    ['Hora com maior desvio',pkd>0?pkh+'h':'—',pkd>0?D_(pkd)+' acima da média':'nenhuma hora acima da média',pkd>0?'pos':'']
+  ].map(([l,v,s,c,h])=>'<div class="k'+(h?' hl':'')+'"><small>'+l+'</small><strong class="'+c+'">'+v+'</strong><span>'+esc(s)+'</span></div>').join('');
+
+  // listas ordenadas
+  const list=(g,min)=>[...groups[g]].map(([k,o])=>({k,meta:o.meta,...S(o)})).filter(x=>x.M>=min||x.R>=min);
+  const prods=list('prod',0).sort((a,b)=>(b.pct??-9)-(a.pct??-9)),clus=list('clu',0).sort((a,b)=>b.dif-a.dif);
+  const cids=list('cid',2).sort((a,b)=>b.dif-a.dif),ats=list('at',2).sort((a,b)=>b.dif-a.dif);
+  const atLab=x=>esc(x.meta.at)+' ('+esc(x.meta.es)+' · '+esc(x.meta.cid)+')';
+  const up=a=>a.filter(x=>x.dif>=1).slice(0,3),dn=a=>a.filter(x=>x.dif<=-1).sort((a,b)=>a.dif-b.dif).slice(0,2);
+
+  const I=[];
+  I.push([ts.pct>0,'Até <b>'+C+'h</b> entraram <b>'+N(ts.R)+'</b> contra média de <b>'+N(ts.M)+'</b> ('+P(ts.pct)+', '+D_(ts.dif)+'). Mantido o ritmo, o dia fecha em <b>~'+N(ts.proj)+'</b> (média do dia '+N(ts.MD)+').']);
+  if(prods.length){const p0=prods[0];I.push([p0.pct>0,'Produto que mais desvia: <b>'+esc(p0.k)+'</b> '+P(p0.pct)+' ('+N(p0.R)+' × '+N(p0.M)+'). '+prods.slice(1).map(p=>esc(p.k)+' '+P(p.pct)).join(' · ')+'.'])}
+  if(clus.length>1)I.push([clus[0].dif>0,'Clusters: '+clus.map(c=>'<b>'+esc(c.k)+'</b> '+P(c.pct)+' ('+D_(c.dif)+')').join(' · ')+'.']);
+  if(up(cids).length)I.push([1,'Cidades acima da média: '+up(cids).map(c=>'<b>'+esc(c.k)+'</b> '+D_(c.dif)+' ('+P(c.pct)+')').join(' · ')+'.']);
+  if(dn(cids).length)I.push([0,'Abaixo da média: '+dn(cids).map(c=>'<b>'+esc(c.k)+'</b> '+D_(c.dif)+' ('+P(c.pct)+')').join(' · ')+'.']);
+  if(up(ats).length)I.push([1,'ATs que mais desviam: '+ats.filter(x=>x.dif>=1).slice(0,5).map(x=>'<b>'+atLab(x)+'</b> '+D_(x.dif)).join(' · ')+'.']);
+  I.push([T.r[pk]>T.m[pk],'Pico de entrante às <b>'+pk+'h</b> com <b>'+N(T.r[pk])+'</b> (média da hora: '+N(T.m[pk])+')'+(pkd>0?'. Maior estouro às <b>'+pkh+'h</b>: '+D_(pkd)+' acima da média.':'. Nenhuma hora acima da média até agora.')]);
+  if(used.length<4)I.push([1,'Atenção: só '+used.length+' data(s) de '+DOWL[wd]+' na base; a média está menos confiável.']);
+  $('#ins').innerHTML=I.map(([a,t])=>'<li class="'+(a?'a':'')+'">'+t+'</li>').join('');
+
+  // tabelas
+  const maxAbs=a=>Math.max(1,...a.map(x=>Math.abs(x.dif)));
+  const tbl=(title,first,rows,lab)=>{const mx=maxAbs(rows);return '<section class="card"><h2>'+title+'</h2><div class="scroll"><table><thead><tr><th>'+first+'</th><th>Real</th><th>Média</th><th>Dif.</th><th>%</th></tr></thead><tbody>'+
+    (rows.length?rows.map(x=>'<tr><td>'+lab(x)+'</td><td>'+N(x.R)+'</td><td>'+N(x.M)+'</td><td><div class="bw"><i class="'+(x.dif<0?'n':'')+'" style="width:'+Math.round(Math.abs(x.dif)/mx*60)+'px"></i><span class="'+cls(Math.round(x.dif))+'">'+D_(x.dif)+'</span></div></td><td class="'+cls(x.pct)+'">'+(x.pct==null?(x.R>0?'novo':'—'):P(x.pct))+'</td></tr>').join(''):'<tr><td colspan="5" class="empty">Sem dados</td></tr>')+'</tbody></table></div></section>'};
+  const hrs=[];for(let h=0;h<=cut;h++){const R=T.r[h],M=T.m[h];hrs.push({h,R,M,dif:R-M,pct:M>=1?R/M-1:null})}
+  $('#tabs').innerHTML=
+    tbl('Por produto','Produto',prods,x=>esc(x.k))+
+    tbl('Por cluster','Cluster',clus,x=>esc(x.k))+
+    tbl('Cidades — maiores desvios','Cidade',cids.filter(x=>Math.abs(x.dif)>=0.5).sort((a,b)=>Math.abs(b.dif)-Math.abs(a.dif)).slice(0,12),x=>esc(x.k)+'<small>'+esc(x.meta)+'</small>')+
+    tbl('ATs — maiores desvios','AT',ats.filter(x=>Math.abs(x.dif)>=0.5).sort((a,b)=>Math.abs(b.dif)-Math.abs(a.dif)).slice(0,15),x=>esc(x.meta.at)+'<small>'+esc(x.meta.es)+' · '+esc(x.meta.cid)+'</small>')+
+    tbl('Por hora','Hora',hrs.reverse(),x=>x.h+'h'+(x.h>C?'<small>incompleta</small>':''));
+  drawChart()}
+
+/* gráfico */
+const svg=$('#chart');
+function drawChart(){const W=svg.clientWidth,H=svg.clientHeight;if(!W||!H)return;
+  if(!LAST){svg.innerHTML='<text x="'+W/2+'" y="'+H/2+'" text-anchor="middle" fill="currentColor" opacity=".55" font-size="14">Aguardando o arquivo do dia</text>';return}
+  const {T,cut,C}=LAST,L=40,Rt=10,Tp=12,Bt=26,iw=W-L-Rt,ih=H-Tp-Bt,bw=iw/24;
+  const mx=Math.max(1,...T.r,...T.m)*1.1,y=v=>Tp+ih-v/mx*ih,st=Math.pow(10,Math.floor(Math.log10(mx/4))),step=[1,2,5,10].map(k=>k*st).find(s=>mx/s<=5)||st*10;
+  let g='';for(let v=0;v<=mx;v+=step)g+='<line x1="'+L+'" x2="'+(W-Rt)+'" y1="'+y(v)+'" y2="'+y(v)+'" stroke="currentColor" opacity=".1"/><text x="'+(L-6)+'" y="'+(y(v)+4)+'" text-anchor="end" font-size="11" fill="currentColor" opacity=".6">'+N(v)+'</text>';
+  for(let h=0;h<24;h++){const x=L+h*bw+bw*.16,w=bw*.68;
+    if(h<=cut){const v=T.r[h];g+='<rect x="'+x+'" y="'+y(v)+'" width="'+w+'" height="'+(Tp+ih-y(v))+'" rx="2" fill="'+(h>C?'var(--soft)':'var(--p)')+'"><title>'+h+'h: real '+N(v)+' · média '+N(T.m[h])+'</title></rect>'}
+    else g+='<rect x="'+x+'" y="'+(Tp+ih-2)+'" width="'+w+'" height="2" fill="var(--soft)"/>';
+    if(W>520||h%3===0)g+='<text x="'+(L+h*bw+bw/2)+'" y="'+(H-8)+'" text-anchor="middle" font-size="11" fill="currentColor" opacity=".65">'+h+'h</text>'}
+  const pts=[...T.m].map((v,h)=>(L+h*bw+bw/2)+','+y(v)).join(' ');
+  g+='<polyline points="'+pts+'" fill="none" stroke="var(--m)" stroke-width="2.5" stroke-linejoin="round"/>'+[...T.m].map((v,h)=>'<circle cx="'+(L+h*bw+bw/2)+'" cy="'+y(v)+'" r="3" fill="var(--m)"><title>'+h+'h média '+N(v)+'</title></circle>').join('');
+  svg.innerHTML=g}
+const ro=new ResizeObserver(drawChart);ro.observe(svg);
+
+/* eventos */
+const fi=$('#file'),drop=$('#drop');
+fi.onchange=()=>fi.files.length&&loadFiles(fi.files);
+drop.ondragover=e=>{e.preventDefault();drop.classList.add('on')};drop.ondragleave=()=>drop.classList.remove('on');
+drop.ondrop=e=>{e.preventDefault();drop.classList.remove('on');e.dataTransfer.files.length&&loadFiles(e.dataTransfer.files)};
+['#fSeg','#fClu','#fLast'].forEach(s=>$(s).onchange=run);
+if(window.XLSX)loadBase();else $('#status').innerHTML='<span class="err">Não consegui carregar a biblioteca de leitura de arquivos.</span>';
+}
+</script>
+</body>
+</html>
