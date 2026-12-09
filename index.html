@@ -71,6 +71,7 @@ main{padding:12px max(1vw,8px) 40px}
     <div class="f"><label for="fData">Dia da semana</label><select id="fData"><option value="1">Segunda-feira</option><option value="2">Terça-feira</option><option value="3">Quarta-feira</option><option value="4">Quinta-feira</option><option value="5">Sexta-feira</option><option value="6">Sábado</option><option value="0">Domingo</option></select></div>
     <div class="f"><label>Segmento</label><div class="ms" id="msSeg"></div></div>
     <div class="f"><label>Cluster</label><div class="ms" id="msClu"></div></div>
+    <div class="f"><label>Horas</label><div class="ms" id="msHr"></div></div>
     <div class="f"><label for="fOpen">Abrir até</label><select id="fOpen"><option value="0">Cluster</option><option value="1">ES</option><option value="2">Cidade</option><option value="3">AT</option></select></div>
     <div class="f"><label for="fProd">Produto</label><select id="fProd"><option value="ALL">Aberto por produto</option><option value="G">Geral</option><option value="V">Linha</option><option value="B">Banda</option><option value="T">TV</option></select></div>
     <button class="btn" id="bApply" title="Aplicar filtros" aria-label="Aplicar filtros"><svg width="16" height="16" viewBox="0 0 24 24" fill="#fff"><path d="M3 4h18l-7 8v6l-4 2v-8z"/></svg></button>
@@ -118,7 +119,7 @@ main{padding:12px max(1vw,8px) 40px}
     <div class="box">
       <h3>Regras do cálculo</h3>
       <p>Média = média das <b>4 últimas datas do mesmo dia da semana</b> existentes na base, anteriores à data escolhida. Se uma delas for feriado, ela é pulada e entra a anterior.</p>
-      <p>Escolha o dia da semana: o site busca sozinho as 4 datas mais recentes da base nesse dia (pulando feriados). Média da hora = soma do volume da hora nas 4 datas ÷ 4. Média dia = soma das horas.</p>
+      <p>Escolha o dia da semana: o site busca sozinho as 4 datas mais recentes da base nesse dia (pulando feriados). Média da hora = soma do volume da hora nas 4 datas ÷ 4. Média dia = soma das horas. Com o filtro de Horas, a tabela mostra só as horas escolhidas e a última coluna vira a soma delas.</p>
       <p>Abertura: colunas W ▸ H ▸ Q ▸ G da base (dá para trocar em Base de dados). Clique na seta para abrir o nível seguinte.</p>
     </div>
   </div>
@@ -190,7 +191,11 @@ function MS(el,onChange){const o={vals:[],sel:new Set()};
   o.set=v=>{o.vals=v;o.sel=new Set([...o.sel].filter(x=>v.includes(x)));label()};
   o.has=v=>o.sel.size===0||o.sel.has(v);label();return o}
 document.addEventListener('click',()=>document.querySelectorAll('.ms.open').forEach(x=>x.classList.remove('open')));
-const msSeg=MS($('#msSeg'),()=>render()),msClu=MS($('#msClu'),()=>render());
+const msSeg=MS($('#msSeg'),()=>render()),msClu=MS($('#msClu'),()=>render()),msHr=MS($('#msHr'),()=>render());
+msHr.set([...Array(24).keys()].map(h=>h+'h'));
+const HSEL=()=>[...Array(24).keys()].filter(h=>msHr.has(h+'h')),HALL=()=>msHr.sel.size===0;
+const COLS_=()=>HALL()?BK:HSEL().map(h=>({l:h+'h',h:[h]}));
+const TOTL=()=>HALL()?'Média dia':'Soma ('+HSEL().length+'h)';
 
 /* ---------- leitura da base ---------- */
 const NK=s=>String(s).normalize('NFD').replace(/[̀-ͯ]/g,'').trim().toUpperCase();
@@ -270,7 +275,7 @@ function render(){const wd=+$('#fData').value;
       const o=s===0?r[1]:24+r[1],q=s===0?r[11]:r[11]/n;tot[o]+=q;let p='';
       for(let l=0;l<4;l++){p=l?p+SEP+r[LV[l]]:r[LV[0]];let a=nodes.get(p);if(!a){a=new Float64Array(48);nodes.set(p,a)}a[o]+=q}}
     const kids=new Map();for(const p of nodes.keys()){const i=p.lastIndexOf(SEP),par=i<0?'':p.slice(0,i);kids.has(par)||kids.set(par,[]);kids.get(par).push(p)}
-    const md=a=>{let t=0;for(let h=24;h<48;h++)t+=a[h];return t};
+    const HS=HSEL(),md=a=>{let t=0;for(const h of HS)t+=a[24+h];return t};
     kids.forEach(l=>l.sort((x,y)=>md(nodes.get(y))-md(nodes.get(x))));
     return{k,nodes,kids,tot}});
   CTX={used};
@@ -280,9 +285,9 @@ function render(){const wd=+$('#fData').value;
   draw()}
 
 function draw(){PID=[];EXP=[];
-  const sum=(a,o,hs)=>hs.reduce((t,h)=>t+a[o+h],0),ALL=[...Array(24).keys()];
+  const sum=(a,o,hs)=>hs.reduce((t,h)=>t+a[o+h],0),ALL=HSEL(),BK=COLS_();
   const vals=a=>BK.map(b=>sum(a,24,b.h));
-  const row=(cls,lab,a,tog,pad)=>{const v=vals(a),m=sum(a,24,ALL);
+  const row=(cls,lab,a,tog,pad)=>{const v=vals(a),m=v.reduce((t,x)=>t+Math.round(x),0);
     return{html:'<tr class="'+cls+'"><td class="l" style="padding-left:'+pad+'px">'+tog+esc(lab)+'</td>'+v.map(x=>x==null?'<td class="z">-</td>':'<td class="n">'+nf.format(Math.round(x))+'</td>').join('')+
       '<td class="rl">'+nf.format(Math.round(m))+'</td></tr>',v,m}};
   const html=TREES.map(T=>{const out=[],ex=[];
@@ -293,9 +298,9 @@ function draw(){PID=[];EXP=[];
         if(has&&op)walk(p,l+1)}};
     walk('',0);const t=row('','TOTAL',T.tot,'<span class="tg0"></span>',10);
     ex.push(['TOTAL','','','',...t.v.map(x=>x==null?'-':Math.round(x)),Math.round(t.m)]);
-    EXP.push({t:PRODS[T.k].n,h:[...LVN,...BK.map(b=>b.l),'Média dia'],r:ex});
+    EXP.push({t:PRODS[T.k].n,h:[...LVN,...BK.map(b=>b.l),TOTL()],r:ex});
     return '<section class="tb"><div class="pbar">'+PRODS[T.k].n+' · MÉDIA '+DOWL[+$('#fData').value].toUpperCase()+'</div><div class="scroll"><table><thead><tr><th class="l">'+esc(LVN.join(' ▸ '))+'</th>'+BK.map(b=>'<th>'+b.l+'</th>').join('')+
-      '<th title="Média do dia inteiro (4 datas)">Média dia</th></tr></thead><tbody>'+
+      '<th title="Soma das médias das horas mostradas">'+TOTL()+'</th></tr></thead><tbody>'+
       (out.length?out.join(''):'<tr><td class="l" colspan="'+(BK.length+2)+'">Sem dados para os filtros.</td></tr>')+'</tbody><tfoot>'+t.html+'</tfoot></table></div></section>'}).join('');
   $('#out').innerHTML=html;
   $('#note').textContent='Valores em volume (média das '+CTX.used.length+' datas, arredondada).';}
