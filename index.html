@@ -226,7 +226,7 @@ async function loadFiles(files){const P=$('#prog');let rows=[];HDR=[];
     const numc=Object.keys(rows[0]).filter(k=>!COLS.includes(k)&&rows.slice(0,300).some(r=>typeof r[k]==='number'||/^-?\d+([.,]\d+)?$/.test(String(r[k]??''))));
     $('#fMed').innerHTML='<option value="">Contagem de linhas</option>'+numc.map(k=>'<option>'+esc(k)+'</option>').join('');
     const pref=numc.find(k=>/QTD|QUANT|VOLUME|TOTAL/.test(k));if(pref)$('#fMed').value=pref;
-    P.textContent='Base lida: '+nf.format(rows.length)+' linhas'+(miss.length?' · colunas ausentes: '+miss.join(', '):'');
+    P.textContent=miss.length?'Atenção: colunas ausentes: '+miss.join(', '):'Bases carregadas com sucesso';
     aggregate();}
   catch(e){P.textContent='Erro: '+e.message}}
 
@@ -240,7 +240,7 @@ function aggregate(){const med=$('#fMed').value,m=new Map();
     const a=[d,h,NK(r.NOM_SEGMENTO??'—'),NK(r.NOM_CLUSTER??'—'),...LC.map(c=>NK(r[c]??'—')),pInd(r.IND_VOZ),pInd(r.IND_BANDALARGA),pInd(r.IND_TV)];
     const k=a.join('\u0001'),q=med?pNum(r[med]):1;const e=m.get(k);if(e)e[11]+=q;else{a.push(q);m.set(k,a)}}
   setData([...m.values()]);
-  const ok=store.set('eo_base_v2',JSON.stringify({META,R}));if(!ok)$('#prog').textContent+=' · (base grande demais para ficar salva no navegador; recarregue o arquivo na próxima visita)'}
+  const ok=store.set('eo_base_v2',JSON.stringify({META,R}));}
 
 function setData(rs){R=rs;const ds=new Set(),seg=new Set(),clu=new Set();CUT={};
   for(const r of R){ds.add(r[0]);seg.add(r[2]);clu.add(r[3]);if((CUT[r[0]]??-1)<r[1])CUT[r[0]]=r[1]}
@@ -249,7 +249,7 @@ function setData(rs){R=rs;const ds=new Set(),seg=new Set(),clu=new Set();CUT={};
   if(!WD_SET){$('#fData').value=String(new Date().getDay());WD_SET=true}
   msSeg.set([...seg].sort());msClu.set([...clu].sort());
   const rng=DATES.length?br(DATES[DATES.length-1])+' a '+br(DATES[0]):'sem datas';
-  $('#src').innerHTML=META.demo?'Dados de exemplo<span class="demo">EXEMPLO</span><br>carregue a base em ⏱':'Base: <b>'+esc(META.name)+'</b><br>'+nf.format(META.rows)+' linhas · '+rng;
+  $('#src').innerHTML=META.demo?'Dados de exemplo<span class="demo">EXEMPLO</span><br>carregue a base em ⏱':'<b>Bases carregadas com sucesso</b>';
   renderHolList();render()}
 
 function renderHolList(){const ys=[...new Set(DATES.map(d=>d.slice(0,4)))];const l=[...HOL].filter(([d])=>ys.includes(d.slice(0,4))).sort();
