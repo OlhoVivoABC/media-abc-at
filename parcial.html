@@ -48,6 +48,15 @@ main{padding:12px max(1vw,8px) 40px;max-width:1500px;margin:0 auto}
 .up{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 16px;border-radius:3px;background:var(--p);color:#fff;font-weight:700;cursor:pointer;border:0}
 .up:hover{background:#7a1fb0}
 .up:focus-within,.f select:focus-visible{outline:2px solid var(--m);outline-offset:2px}
+.msb{height:36px;border:1px solid light-dark(#cfc6d8,#3f3349);background:var(--card);border-radius:3px;padding:0 8px;font-size:13px;min-width:150px;max-width:200px;display:flex;align-items:center;justify-content:space-between;gap:6px;cursor:pointer;white-space:nowrap;overflow:hidden;text-transform:uppercase}
+.msb::after{content:"▾";font-size:10px}.msb:focus-visible{outline:2px solid var(--m);outline-offset:2px}
+.ms{position:relative}
+.mp{position:absolute;z-index:20;top:38px;left:0;width:260px;max-height:340px;display:none;flex-direction:column;background:var(--card);border:1px solid var(--line);box-shadow:0 6px 20px rgba(0,0,0,.18);border-radius:3px}
+.ms.open .mp{display:flex}
+.mp input[type=search]{margin:6px;height:32px;border:1px solid var(--line);border-radius:2px;padding:0 6px;background:var(--card)}
+.mp .opts{overflow:auto;padding:0 4px 6px}
+.mp label{display:flex;gap:6px;align-items:center;padding:5px;font-size:13px;cursor:pointer;border-radius:2px}
+.mp label:hover{background:var(--head)}
 .chk{display:flex;gap:6px;align-items:center;font-size:13px;height:36px}
 .status{margin-top:10px;font-size:13px;color:var(--mute);display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .status b{color:var(--ink)}
@@ -62,6 +71,7 @@ main{padding:12px max(1vw,8px) 40px;max-width:1500px;margin:0 auto}
     <label class="up">⬆ Subir parcial do dia<input type="file" id="file" multiple accept=".csv,.txt,.xlsx,.xlsb,.xls" hidden></label>
     <div class="f"><label for="fSeg">Segmento</label><select id="fSeg"><option value="">Todos</option></select></div>
     <div class="f"><label for="fClu">Cluster</label><select id="fClu"><option value="">Todos</option></select></div>
+    <div class="f"><label>AT</label><div class="ms" id="msAt"></div></div>
     <label class="chk"><input type="checkbox" id="fLast" checked> Desconsiderar a última hora (incompleta)</label>
   </div>
   <div class="status" id="status">Carregando a base de médias…</div>
@@ -158,6 +168,21 @@ async function readFile(f){const buf=await f.arrayBuffer();
     return XLSX.read(t,{type:'string',FS,raw:true})}
   return XLSX.read(buf,{type:'array',cellDates:true,dense:true})}
 
+/* multiseleção */
+function MS(el,onChange){const o={vals:[],sel:new Set()};
+  el.innerHTML='<button type="button" class="msb"></button><div class="mp"><input type="search" placeholder="Buscar…"><div class="opts"></div></div>';
+  const b=el.querySelector('.msb'),q=el.querySelector('input'),box=el.querySelector('.opts');
+  const label=()=>{b.textContent=o.sel.size===0||o.sel.size===o.vals.length?'TODOS':o.sel.size===1?[...o.sel][0]:o.sel.size+' SELECIONADOS';b.title=o.sel.size?[...o.sel].join(', '):'Todos'};
+  const draw=()=>{const t=q.value.toUpperCase();box.innerHTML='<label><input type="checkbox" data-all '+(o.sel.size===0?'checked':'')+'> <b>TODOS</b></label>'+o.vals.filter(v=>v.toUpperCase().includes(t)).map(v=>'<label><input type="checkbox" value="'+esc(v)+'" '+(o.sel.has(v)?'checked':'')+'> '+esc(v)+'</label>').join('')};
+  b.onclick=e=>{e.stopPropagation();document.querySelectorAll('.ms.open').forEach(x=>x!==el&&x.classList.remove('open'));el.classList.toggle('open');draw();q.focus()};
+  q.oninput=draw;el.querySelector('.mp').onclick=e=>e.stopPropagation();
+  box.onchange=e=>{const c=e.target;if(c.hasAttribute('data-all'))o.sel.clear();else c.checked?o.sel.add(c.value):o.sel.delete(c.value);if(o.sel.size===o.vals.length)o.sel.clear();draw();label();onChange()};
+  o.set=v=>{o.vals=v;o.sel=new Set([...o.sel].filter(x=>v.includes(x)));label()};
+  o.has=v=>o.sel.size===0||o.sel.has(v);label();return o}
+document.addEventListener('click',()=>document.querySelectorAll('.ms.open').forEach(x=>x.classList.remove('open')));
+const msAt=MS($('#msAt'),()=>run());
+function fillAt(){const cl=$('#fClu').value,s=new Set();for(const r of B.concat(PAR))if(!cl||r[3]===cl)s.add(r[6]);msAt.set([...s].sort())}
+
 /* estado — registro: [data,hora,seg,cluster,es,cidade,at,voz,banda,tv,qtd,fac] */
 let B=[],PAR=[],DATES=[];
 const PR=[['V','Linha',7],['B','Banda larga',8],['T','TV',9]];
@@ -171,7 +196,7 @@ async function loadBase(){try{const r=await fetch('dados.json',{cache:'no-store'
 
 function fillFilters(){const all=B.concat(PAR),seg=[...new Set(all.map(r=>r[2]))].sort(),clu=[...new Set(all.map(r=>r[3]))].sort();
   const keep=(sel,vals)=>{const c=sel.value;sel.innerHTML='<option value="">Todos</option>'+vals.map(v=>'<option>'+esc(v)+'</option>').join('');sel.value=vals.includes(c)?c:''};
-  keep($('#fSeg'),seg);keep($('#fClu'),clu)}
+  keep($('#fSeg'),seg);keep($('#fClu'),clu);fillAt()}
 
 async function loadFiles(files){const st=$('#status');st.textContent='Lendo arquivo…';const rows=[];
   try{for(const f of files){const wb=await readFile(f);
@@ -192,7 +217,7 @@ function run(){const st=$('#status');
   if(!PAR.length){st.innerHTML='Suba o arquivo do dia (mesmo layout dos CSVs da pasta Média). A média usa a base já carregada no painel.';$('#kpis').innerHTML='';$('#tabs').innerHTML='';drawChart();return}
   const D=PAR[0][0],wd=dow(D),cut=PAR.reduce((a,r)=>Math.max(a,r[1]),0),excl=$('#fLast').checked&&cut>0,C=excl?cut-1:cut;
   const used=[],skip=[];for(const x of DATES){if(x>=D||dow(x)!==wd)continue;if(used.length>=4)break;HOL.has(x)?skip.push(x):used.push(x)}
-  const n=used.length||1,U=new Set(used),sg=$('#fSeg').value,cl=$('#fClu').value,ok=r=>(!sg||r[2]===sg)&&(!cl||r[3]===cl);
+  const n=used.length||1,U=new Set(used),sg=$('#fSeg').value,cl=$('#fClu').value,ok=r=>(!sg||r[2]===sg)&&(!cl||r[3]===cl)&&msAt.has(r[6]);
   const groups={tot:new Map(),prod:new Map(),clu:new Map(),cid:new Map(),at:new Map()};
   const add=(g,k,isR,h,q,meta)=>{let o=groups[g].get(k);if(!o){o={r:new Float64Array(24),m:new Float64Array(24),meta};groups[g].set(k,o)}(isR?o.r:o.m)[h]+=isR?q:q/n};
   const feed=(r,isR)=>{if(!ok(r))return;const h=r[1],q=r[10];add('tot','Total',isR,h,q);
@@ -276,7 +301,7 @@ const fi=$('#file'),drop=$('#drop');
 fi.onchange=()=>fi.files.length&&loadFiles(fi.files);
 drop.ondragover=e=>{e.preventDefault();drop.classList.add('on')};drop.ondragleave=()=>drop.classList.remove('on');
 drop.ondrop=e=>{e.preventDefault();drop.classList.remove('on');e.dataTransfer.files.length&&loadFiles(e.dataTransfer.files)};
-['#fSeg','#fClu','#fLast'].forEach(s=>$(s).onchange=run);
+['#fSeg','#fLast'].forEach(s=>$(s).onchange=run);$('#fClu').onchange=()=>{fillAt();run()};
 if(window.XLSX)loadBase();else $('#status').innerHTML='<span class="err">Não consegui carregar a biblioteca de leitura de arquivos.</span>';
 }
 </script>
