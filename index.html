@@ -71,6 +71,7 @@ main{padding:12px max(1vw,8px) 40px}
     <div class="f"><label for="fData">Dia da semana</label><select id="fData"><option value="1">Segunda-feira</option><option value="2">Terça-feira</option><option value="3">Quarta-feira</option><option value="4">Quinta-feira</option><option value="5">Sexta-feira</option><option value="6">Sábado</option><option value="0">Domingo</option></select></div>
     <div class="f"><label>Segmento</label><div class="ms" id="msSeg"></div></div>
     <div class="f"><label>Cluster</label><div class="ms" id="msClu"></div></div>
+    <div class="f"><label>AT</label><div class="ms" id="msAt"></div></div>
     <div class="f"><label>Horas</label><div class="ms" id="msHr"></div></div>
     <div class="f"><label for="fOpen">Abrir até</label><select id="fOpen"><option value="0">Cluster</option><option value="1">ES</option><option value="2">Cidade</option><option value="3">AT</option></select></div>
     <div class="f"><label for="fProd">Produto</label><select id="fProd"><option value="ALL">Aberto por produto</option><option value="G">Geral</option><option value="V">Linha</option><option value="B">Banda</option><option value="T">TV</option></select></div>
@@ -191,7 +192,7 @@ function MS(el,onChange){const o={vals:[],sel:new Set()};
   o.set=v=>{o.vals=v;o.sel=new Set([...o.sel].filter(x=>v.includes(x)));label()};
   o.has=v=>o.sel.size===0||o.sel.has(v);label();return o}
 document.addEventListener('click',()=>document.querySelectorAll('.ms.open').forEach(x=>x.classList.remove('open')));
-const msSeg=MS($('#msSeg'),()=>render()),msClu=MS($('#msClu'),()=>render()),msHr=MS($('#msHr'),()=>render());
+const msSeg=MS($('#msSeg'),()=>render()),msClu=MS($('#msClu'),()=>{fillAt();render()}),msAt=MS($('#msAt'),()=>render()),msHr=MS($('#msHr'),()=>render());
 msHr.set([...Array(24).keys()].map(h=>h+'h'));
 const HSEL=()=>[...Array(24).keys()].filter(h=>msHr.has(h+'h')),HALL=()=>msHr.sel.size===0;
 const COLS_=()=>HALL()?BK:HSEL().map(h=>({l:h+'h',h:[h]}));
@@ -252,7 +253,7 @@ function setData(rs){R=rs;const ds=new Set(),seg=new Set(),clu=new Set();CUT={};
   DATES=[...ds].sort().reverse();
   buildHol([...new Set(DATES.map(d=>+d.slice(0,4)))]);
   if(!WD_SET){$('#fData').value=String(new Date().getDay());WD_SET=true}
-  msSeg.set([...seg].sort());msClu.set([...clu].sort());
+  msSeg.set([...seg].sort());msClu.set([...clu].sort());fillAt();
   const rng=DATES.length?br(DATES[DATES.length-1])+' a '+br(DATES[0]):'sem datas';
   $('#src').innerHTML=META.demo?'Dados de exemplo<span class="demo">EXEMPLO</span><br>carregue a base em ⏱':'<b>Bases carregadas com sucesso</b>';
   renderHolList();render()}
@@ -264,6 +265,7 @@ function renderHolList(){const ys=[...new Set(DATES.map(d=>d.slice(0,4)))];const
 const LV=[4,5,6,7],SEP='\u0002';
 const nf1=new Intl.NumberFormat('pt-BR',{maximumFractionDigits:1});
 let OPEN=new Set(),TREES=[],CTX={},PID=[],EXP=[];
+function fillAt(){const s=new Set();for(const r of R)if(msClu.has(r[3]))s.add(r[7]);msAt.set([...s].sort())}
 function render(){const wd=+$('#fData').value;
   if(!DATES.length){$('#out').innerHTML='<div class="tb"><div class="pbar">SEM DADOS</div><div class="empty">Carregue a base no botão ⏱.</div></div>';return}
   const used=[],skip=[];
@@ -271,7 +273,7 @@ function render(){const wd=+$('#fData').value;
   const n=used.length||1,slot=new Map();used.forEach(u=>slot.set(u,1));
   const pv=$('#fProd').value,keys=pv==='ALL'?['G','V','B','T']:[pv];
   TREES=keys.map(k=>{const pi=PRODS[k].i,nodes=new Map(),tot=new Float64Array(48);
-    for(const r of R){const s=slot.get(r[0]);if(s==null||!msSeg.has(r[2])||!msClu.has(r[3]))continue;if(pi>=0&&!r[pi])continue;
+    for(const r of R){const s=slot.get(r[0]);if(s==null||!msSeg.has(r[2])||!msClu.has(r[3])||!msAt.has(r[7]))continue;if(pi>=0&&!r[pi])continue;
       const o=s===0?r[1]:24+r[1],q=s===0?r[11]:r[11]/n;tot[o]+=q;let p='';
       for(let l=0;l<4;l++){p=l?p+SEP+r[LV[l]]:r[LV[0]];let a=nodes.get(p);if(!a){a=new Float64Array(48);nodes.set(p,a)}a[o]+=q}}
     const kids=new Map();for(const p of nodes.keys()){const i=p.lastIndexOf(SEP),par=i<0?'':p.slice(0,i);kids.has(par)||kids.set(par,[]);kids.get(par).push(p)}
