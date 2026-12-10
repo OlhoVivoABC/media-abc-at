@@ -72,6 +72,7 @@ main{padding:12px max(1vw,8px) 40px}
     <div class="f"><label>Segmento</label><div class="ms" id="msSeg"></div></div>
     <div class="f"><label>Cluster</label><div class="ms" id="msClu"></div></div>
     <div class="f"><label>AT</label><div class="ms" id="msAt"></div></div>
+    <div class="f"><label>Grupo</label><div class="ms" id="msGrp"></div></div>
     <div class="f"><label>Horas</label><div class="ms" id="msHr"></div></div>
     <div class="f"><label for="fOpen">Abrir até</label><select id="fOpen"><option value="0">Cluster</option><option value="1">ES</option><option value="2">Cidade</option><option value="3">AT</option></select></div>
     <div class="f"><label for="fProd">Produto</label><select id="fProd"><option value="ALL">Aberto por produto</option><option value="G">Geral</option><option value="V">Linha</option><option value="B">Banda</option><option value="T">TV</option></select></div>
@@ -102,7 +103,10 @@ main{padding:12px max(1vw,8px) 40px}
 <section class="cfg" id="cfg">
   <div class="cgrid">
     <div class="box">
-      <h3>Base de dados</h3>
+      <h3>Planilha de grupos (cruzamento)</h3>
+      <label class="drop" id="dropG">Suba a planilha com <b>cod_Id</b> (col. J) e <b>nom_Grupo</b> (col. BQ)<br>ou clique para escolher<input type="file" id="fileG" accept=".csv,.txt" hidden></label>
+      <p id="gst">Não carregada: o filtro Grupo fica vazio.</p>
+      <h3 style="margin-top:12px">Base de dados</h3>
       <label class="drop" id="drop">Arraste aqui o(s) arquivo(s) da pasta <b>Média</b> (.xlsx, .xlsb ou .csv)<br>ou clique para escolher<input type="file" id="file" multiple accept=".xlsx,.xlsb,.xls,.csv,.txt" hidden></label>
       <p id="prog"></p>
       <div class="row"><span>Medida:</span><select id="fMed"><option value="">Contagem de linhas</option></select></div>
@@ -192,7 +196,7 @@ function MS(el,onChange){const o={vals:[],sel:new Set()};
   o.set=v=>{o.vals=v;o.sel=new Set([...o.sel].filter(x=>v.includes(x)));label()};
   o.has=v=>o.sel.size===0||o.sel.has(v);label();return o}
 document.addEventListener('click',()=>document.querySelectorAll('.ms.open').forEach(x=>x.classList.remove('open')));
-const msSeg=MS($('#msSeg'),()=>render()),msClu=MS($('#msClu'),()=>{fillAt();render()}),msAt=MS($('#msAt'),()=>render()),msHr=MS($('#msHr'),()=>render());
+const msSeg=MS($('#msSeg'),()=>render()),msClu=MS($('#msClu'),()=>{fillAt();render()}),msAt=MS($('#msAt'),()=>render()),msGrp=MS($('#msGrp'),()=>render()),msHr=MS($('#msHr'),()=>render());
 msHr.set([...Array(24).keys()].map(h=>h+'h'));
 const HSEL=()=>[...Array(24).keys()].filter(h=>msHr.has(h+'h')),HALL=()=>msHr.sel.size===0;
 const COLS_=()=>HALL()?BK:HSEL().map(h=>({l:h+'h',h:[h]}));
@@ -244,16 +248,16 @@ function aggregate(){const med=$('#fMed').value,m=new Map();
   const LC=lvCols();LVN=LC.slice();META.lvn=LVN;
   for(const r of RAW){const d=pDate(r.DAT_REFERENCIA),h=pHour(r.HOR_REFERENCIA);if(!d||h==null||h<0||h>23)continue;
     const a=[d,h,NK(r.NOM_SEGMENTO??'—'),NK(r.NOM_CLUSTER??'—'),...LC.map(c=>NK(r[c]??'—')),pInd(r.IND_VOZ),pInd(r.IND_BANDALARGA),pInd(r.IND_TV)];
-    const k=a.join('\u0001'),q=med?pNum(r[med]):1;const e=m.get(k);if(e)e[11]+=q;else{a.push(q);m.set(k,a)}}
+    const id=String(r.COD_ID??'').trim(),k=a.join('\u0001')+'\u0001'+id,q=med?pNum(r[med]):1;const e=m.get(k);if(e)e[11]+=q;else{a.push(q,id);m.set(k,a)}}
   setData([...m.values()]);
-  const ok=store.set('eo_base_v2',JSON.stringify({META,R}));}
+  const ok=store.set('eo_base_v3',JSON.stringify({META,R}));}
 
 function setData(rs){R=rs;const ds=new Set(),seg=new Set(),clu=new Set();CUT={};
   for(const r of R){ds.add(r[0]);seg.add(r[2]);clu.add(r[3]);if((CUT[r[0]]??-1)<r[1])CUT[r[0]]=r[1]}
   DATES=[...ds].sort().reverse();
   buildHol([...new Set(DATES.map(d=>+d.slice(0,4)))]);
   if(!WD_SET){$('#fData').value=String(new Date().getDay());WD_SET=true}
-  msSeg.set([...seg].sort());msClu.set([...clu].sort());fillAt();
+  msSeg.set([...seg].sort());msClu.set([...clu].sort());fillAt();fillGrp();gStatus();
   const rng=DATES.length?br(DATES[DATES.length-1])+' a '+br(DATES[0]):'sem datas';
   $('#src').innerHTML=META.demo?'Dados de exemplo<span class="demo">EXEMPLO</span><br>carregue a base em ⏱':'<b>Bases carregadas com sucesso</b>';
   renderHolList();render()}
@@ -265,6 +269,26 @@ function renderHolList(){const ys=[...new Set(DATES.map(d=>d.slice(0,4)))];const
 const LV=[4,5,6,7],SEP='\u0002';
 const nf1=new Intl.NumberFormat('pt-BR',{maximumFractionDigits:1});
 let OPEN=new Set(),TREES=[],CTX={},PID=[],EXP=[];
+/* cruzamento: COD_ID da base (col. D) × cod_Id da planilha (col. J) → nom_Grupo (col. BQ) */
+let GM=new Map();
+const grp=r=>GM.get(r[12])||'(SEM GRUPO)';
+function fillGrp(){if(!GM.size){msGrp.set([]);return}const s=new Set();for(const r of R)s.add(grp(r));msGrp.set([...s].sort())}
+function gStatus(){const g=$('#gst');if(!GM.size){g.textContent='Não carregada: o filtro Grupo fica vazio.';return}
+  let hit=0,tot=0;for(const r of R){tot+=r[11];if(GM.has(r[12]))hit+=r[11]}
+  g.innerHTML='<b style="color:var(--blue)">Planilha de grupos carregada com sucesso</b> · '+nf.format(GM.size)+' COD_IDs · '+(tot?(hit/tot*100).toFixed(1).replace('.',','):'0')+'% da base encontrou grupo'}
+async function loadGroups(f){const g=$('#gst');g.textContent='Lendo planilha de grupos…';
+  try{const buf=await f.arrayBuffer();let t=new TextDecoder('utf-8').decode(buf);if(t.includes(String.fromCharCode(65533)))t=new TextDecoder('windows-1252').decode(buf);
+    if(t.charCodeAt(0)===65279)t=t.slice(1);const ls=t.split(/\r?\n/),fl=ls[0],FS=[';','\t','|',','].sort((a,b)=>fl.split(b).length-fl.split(a).length)[0];
+    const hd=fl.split(FS).map(NK);let iI=hd.indexOf('COD_ID'),iG=hd.indexOf('NOM_GRUPO');if(iI<0)iI=9;if(iG<0)iG=68;
+    const m=new Map();for(let i=1;i<ls.length;i++){const c=ls[i].split(FS);if(c.length<=Math.max(iI,iG))continue;const id=c[iI].replace(/"/g,'').trim();if(id)m.set(id,NK(c[iG].replace(/"/g,''))||'(SEM GRUPO)')}
+    if(!m.size)throw new Error('não encontrei as colunas cod_Id / nom_Grupo');
+    GM=m;store.set('eo_grupos',JSON.stringify([...m]));fillGrp();gStatus();render()}
+  catch(e){g.innerHTML='<span class="warn">Erro na planilha de grupos: '+esc(e.message)+'</span>'}}
+try{const x=JSON.parse(store.get('eo_grupos')||'null');if(x&&x.length)GM=new Map(x)}catch(e){}
+function covNote(used){if(!GM.size||!msGrp.sel.size)return '';const U=new Set(used),per={};
+  for(const r of R){if(!U.has(r[0]))continue;const o=per[r[0]]||(per[r[0]]={t:0,h:0});o.t+=r[11];if(GM.has(r[12]))o.h+=r[11]}
+  const miss=used.filter(d=>!per[d]||per[d].h/per[d].t<0.5);
+  return miss.length?'<span class="warn">Grupo: a planilha não cobre '+miss.map(br).join(', ')+'. Nessas datas os entrantes ficam como (SEM GRUPO), então a média do grupo fica menor que a real.</span>':'<span class="chip">Grupo encontrado nas 4 datas</span>'}
 function fillAt(){const s=new Set();for(const r of R)if(msClu.has(r[3]))s.add(r[7]);msAt.set([...s].sort())}
 function render(){const wd=+$('#fData').value;
   if(!DATES.length){$('#out').innerHTML='<div class="tb"><div class="pbar">SEM DADOS</div><div class="empty">Carregue a base no botão ⏱.</div></div>';return}
@@ -273,7 +297,7 @@ function render(){const wd=+$('#fData').value;
   const n=used.length||1,slot=new Map();used.forEach(u=>slot.set(u,1));
   const pv=$('#fProd').value,keys=pv==='ALL'?['G','V','B','T']:[pv];
   TREES=keys.map(k=>{const pi=PRODS[k].i,nodes=new Map(),tot=new Float64Array(48);
-    for(const r of R){const s=slot.get(r[0]);if(s==null||!msSeg.has(r[2])||!msClu.has(r[3])||!msAt.has(r[7]))continue;if(pi>=0&&!r[pi])continue;
+    for(const r of R){const s=slot.get(r[0]);if(s==null||!msSeg.has(r[2])||!msClu.has(r[3])||!msAt.has(r[7])||(GM.size&&!msGrp.has(grp(r))))continue;if(pi>=0&&!r[pi])continue;
       const o=s===0?r[1]:24+r[1],q=s===0?r[11]:r[11]/n;tot[o]+=q;let p='';
       for(let l=0;l<4;l++){p=l?p+SEP+r[LV[l]]:r[LV[0]];let a=nodes.get(p);if(!a){a=new Float64Array(48);nodes.set(p,a)}a[o]+=q}}
     const kids=new Map();for(const p of nodes.keys()){const i=p.lastIndexOf(SEP),par=i<0?'':p.slice(0,i);kids.has(par)||kids.set(par,[]);kids.get(par).push(p)}
@@ -283,7 +307,7 @@ function render(){const wd=+$('#fData').value;
   CTX={used};
   $('#chips').innerHTML='<span>Média das '+DOWL[wd]+' calculada com:</span>'+
     used.map(u=>'<span class="chip">'+br(u)+'</span>').join('')+skip.map(s=>'<span class="chip hol" title="'+esc(HOL.get(s))+'">'+br(s)+' feriado</span>').join('')+
-    (used.length<4?'<span class="warn">Só '+used.length+' data(s) disponível(is) na base</span>':'');
+    (used.length<4?'<span class="warn">Só '+used.length+' data(s) disponível(is) na base</span>':'')+covNote(used);
   draw()}
 
 function draw(){PID=[];EXP=[];
@@ -326,6 +350,8 @@ const saveHol=()=>{store.set('eo_hol',JSON.stringify({nac:$('#hNac').checked,ext
 $('#hNac').onchange=saveHol;$('#hExtra').onchange=saveHol;
 const drop=$('#drop'),fi=$('#file');
 fi.onchange=()=>fi.files.length&&loadFiles(fi.files);
+const fg=$('#fileG'),dg=$('#dropG');fg.onchange=()=>fg.files.length&&loadGroups(fg.files[0]);
+dg.ondragover=e=>{e.preventDefault();dg.classList.add('on')};dg.ondragleave=()=>dg.classList.remove('on');dg.ondrop=e=>{e.preventDefault();dg.classList.remove('on');e.dataTransfer.files.length&&loadGroups(e.dataTransfer.files[0])};
 drop.ondragover=e=>{e.preventDefault();drop.classList.add('on')};drop.ondragleave=()=>drop.classList.remove('on');
 drop.ondrop=e=>{e.preventDefault();drop.classList.remove('on');e.dataTransfer.files.length&&loadFiles(e.dataTransfer.files)};
 
@@ -344,10 +370,10 @@ function demo(){let s=7;const rnd=()=>(s=(s*16807)%2147483647)/2147483647;
 try{const h=JSON.parse(store.get('eo_hol')||'null');if(h){$('#hNac').checked=h.nac;$('#hExtra').value=h.extra||''}}catch(e){}
 async function boot(){
   try{const r=await fetch('dados.json',{cache:'no-store'});if(r.ok){const j=await r.json(),D=j.dims;
-      R=j.r.map(x=>[D[0][x[0]],x[1],D[1][x[2]],D[2][x[3]],D[3][x[4]],D[4][x[5]],D[5][x[6]],D[6][x[7]],(x[8]>>2)&1,(x[8]>>1)&1,x[8]&1,x[9]]);
+      R=j.r.map(x=>[D[0][x[0]],x[1],D[1][x[2]],D[2][x[3]],D[3][x[4]],D[4][x[5]],D[5][x[6]],D[6][x[7]],(x[8]>>2)&1,(x[8]>>1)&1,x[8]&1,x[9],x[10]==null?'':String(x[10])]);
       META={name:j.name,rows:j.rows,demo:false};LVN=j.lvn;setData(R);return}}catch(e){}
   for(const f of['base.xlsx','base.csv']){try{const r=await fetch(f,{cache:'no-store'});if(r.ok){const b=await r.blob();await loadFiles([new File([b],f)]);return}}catch(e){}}
-  try{const s=JSON.parse(store.get('eo_base_v2')||'null');if(s&&s.R&&s.R.length){META=s.META;if(META.lvn)LVN=META.lvn;setData(s.R);return}}catch(e){}
+  try{const s=JSON.parse(store.get('eo_base_v3')||'null');if(s&&s.R&&s.R.length){META=s.META;if(META.lvn)LVN=META.lvn;setData(s.R);return}}catch(e){}
   META={demo:true};LVN=['Cluster','ES','Cidade','AT'];setData(demo())}
 if(window.XLSX)boot();else{$('#src').textContent='Não consegui carregar a biblioteca de leitura de Excel.';META={demo:true};LVN=['Cluster','ES','Cidade','AT'];setData(demo())}
 }

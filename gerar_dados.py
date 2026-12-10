@@ -18,7 +18,7 @@ for f in files:
             d=g('DAT_REFERENCIA').strip()[:10]
             try: h=int(float(g('HOR_REFERENCIA')))
             except: bad+=1; continue
-            k=(d,h,nk(g('NOM_SEGMENTO')),nk(g('NOM_CLUSTER')),nk(row[22]),nk(row[7]),nk(row[16]),nk(row[6]),ind(g('IND_VOZ')),ind(g('IND_BANDALARGA')),ind(g('IND_TV')))
+            k=(d,h,nk(g('NOM_SEGMENTO')),nk(g('NOM_CLUSTER')),nk(row[22]),nk(row[7]),nk(row[16]),nk(row[6]),ind(g('IND_VOZ')),ind(g('IND_BANDALARGA')),ind(g('IND_TV')),g('COD_ID').strip())
             agg[k]+=1; n+=1
 dims=[{} for _ in range(8)]
 def enc(i,v):
@@ -27,7 +27,7 @@ def enc(i,v):
     return d[v]
 rows=[]
 for k,q in agg.items():
-    rows.append([enc(0,k[0]),k[1],enc(1,k[2]),enc(2,k[3]),enc(3,k[4]),enc(4,k[5]),enc(5,k[6]),enc(6,k[7]),k[8]*4+k[9]*2+k[10],q])
+    rows.append([enc(0,k[0]),k[1],enc(1,k[2]),enc(2,k[3]),enc(3,k[4]),enc(4,k[5]),enc(5,k[6]),enc(6,k[7]),k[8]*4+k[9]*2+k[10],q,k[11]])
 dates=sorted(dims[0])
 data={'name':'pasta Média — %d arquivos (%s a %s)'%(len(files),os.path.basename(files[0])[:8],os.path.basename(files[-1])[:8]),'rows':n,
  'lvn':['NOM_CLUSTER','ES','CIDADE','AT'],'dims':[list(d) for d in dims],'r':rows}
