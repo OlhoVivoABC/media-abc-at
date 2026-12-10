@@ -71,12 +71,15 @@ main{padding:12px max(1vw,8px) 40px;max-width:1500px;margin:0 auto}
 <section class="card drop" id="drop">
   <div class="bar">
     <label class="up">⬆ Subir parcial do dia<input type="file" id="file" multiple accept=".csv,.txt,.xlsx,.xlsb,.xls" hidden></label>
+    <label class="up up2">⬆ Subir planilha de grupos<input type="file" id="fileG" accept=".csv,.txt" hidden></label>
     <div class="f"><label for="fSeg">Segmento</label><select id="fSeg"><option value="">Todos</option></select></div>
     <div class="f"><label for="fClu">Cluster</label><select id="fClu"><option value="">Todos</option></select></div>
     <div class="f"><label>AT</label><div class="ms" id="msAt"></div></div>
+    <div class="f"><label>Grupo</label><div class="ms" id="msGrp"></div></div>
     <label class="chk"><input type="checkbox" id="fLast" checked> Desconsiderar a última hora (incompleta)</label>
   </div>
   <div class="status" id="status">Carregando a base de médias…</div>
+  <div class="gst" id="gst"></div>
 </section>
 
 <style>
@@ -182,12 +185,13 @@ function MS(el,onChange){const o={vals:[],sel:new Set()};
   o.set=v=>{o.vals=v;o.sel=new Set([...o.sel].filter(x=>v.includes(x)));label()};
   o.has=v=>o.sel.size===0||o.sel.has(v);label();return o}
 document.addEventListener('click',()=>document.querySelectorAll('.ms.open').forEach(x=>x.classList.remove('open')));
-const msAt=MS($('#msAt'),()=>run()),msGrp={sel:new Set(),has:()=>true,set(){}};
+const msAt=MS($('#msAt'),()=>run()),msGrp=MS($('#msGrp'),()=>run());
 /* cruzamento: COD_ID (parcial, col. D) × cod_Id (planilha, col. J) → nom_Grupo (col. BQ) */
 let GM=new Map(),GNAME='';
-const grp=r=>GM.get(String(r[12]??'').trim())||'(sem grupo)';
+const grp=r=>GM.get(String(r[12]??'').trim())||'(SEM GRUPO)';
 const grpOn=()=>GM.size>0&&msGrp.sel.size>0;
 function fillGrp(){if(!GM.size){msGrp.set([]);return}const s=new Set(PAR.map(grp));msGrp.set([...s].sort())}
+try{const x=JSON.parse(store.get('eo_grupos')||'null');if(x&&x.length)GM=new Map(x)}catch(e){}
 function gStatus(){const g=$('#gst');if(!g)return;if(!GM.size){g.innerHTML='Planilha de grupos: não carregada (o filtro Grupo fica vazio).';return}
   const hit=PAR.filter(r=>GM.has(String(r[12]??'').trim())).reduce((t,r)=>t+r[10],0),tot=PAR.reduce((t,r)=>t+r[10],0);
   g.innerHTML='<span class="ok">Planilha de grupos carregada com sucesso</span>'+(tot?' · '+N(hit)+' de '+N(tot)+' entrantes da parcial encontraram grupo ('+(hit/tot*100).toFixed(1).replace('.',',')+'%)':'')}
@@ -195,7 +199,7 @@ async function loadGroups(f){const g=$('#gst');g.textContent='Lendo planilha de 
   try{const buf=await f.arrayBuffer();let t=new TextDecoder('utf-8').decode(buf);if(t.includes(String.fromCharCode(65533)))t=new TextDecoder('windows-1252').decode(buf);
     if(t.charCodeAt(0)===65279)t=t.slice(1);const ls=t.split(/\r?\n/),fl=ls[0];const FS=[';','\t','|',','].sort((a,b)=>fl.split(b).length-fl.split(a).length)[0];
     const hd=fl.split(FS).map(NK);let iI=hd.indexOf('COD_ID'),iG=hd.indexOf('NOM_GRUPO');if(iI<0)iI=9;if(iG<0)iG=68;
-    const m=new Map();for(let i=1;i<ls.length;i++){const c=ls[i].split(FS);if(c.length<=Math.max(iI,iG))continue;const id=c[iI].replace(/"/g,'').trim();if(!id)continue;m.set(id,NK(c[iG].replace(/"/g,'')))}
+    const m=new Map();for(let i=1;i<ls.length;i++){const c=ls[i].split(FS);if(c.length<=Math.max(iI,iG))continue;const id=c[iI].replace(/"/g,'').trim();if(!id)continue;m.set(id,NK(c[iG].replace(/"/g,''))||'(SEM GRUPO)')}
     if(!m.size)throw new Error('não encontrei as colunas cod_Id / nom_Grupo');
     GM=m;try{localStorage.setItem('eo_grupos',JSON.stringify([...m]))}catch(e){}
     fillGrp();gStatus();run()}
@@ -208,7 +212,7 @@ let B=[],PAR=[],DATES=[];
 const PR=[['V','Linha',7],['B','Banda larga',8],['T','TV',9]];
 
 async function loadBase(){try{const r=await fetch('dados.json',{cache:'no-store'});if(!r.ok)throw 0;const j=await r.json(),D=j.dims;
-    B=j.r.map(x=>[D[0][x[0]],x[1],D[1][x[2]],D[2][x[3]],D[4][x[5]],D[5][x[6]],D[6][x[7]],(x[8]>>2)&1,(x[8]>>1)&1,x[8]&1,x[9]]);
+    B=j.r.map(x=>[D[0][x[0]],x[1],D[1][x[2]],D[2][x[3]],D[4][x[5]],D[5][x[6]],D[6][x[7]],(x[8]>>2)&1,(x[8]>>1)&1,x[8]&1,x[9],'',x[10]==null?'':String(x[10])]);
     DATES=[...new Set(B.map(r=>r[0]))].sort().reverse();buildHol([...new Set(DATES.map(d=>+d.slice(0,4)))].concat(new Date().getFullYear()));
     fillFilters();try{const s=JSON.parse(store.get('eo_parcial_v3')||'null');if(s&&s.length&&s[0].length>12)PAR=s}catch(e){}
     fillGrp();gStatus();
@@ -238,7 +242,10 @@ function run(){const st=$('#status');
   if(!PAR.length){st.innerHTML='Suba o arquivo do dia (mesmo layout dos CSVs da pasta Média). A média usa a base já carregada no painel.';$('#kpis').innerHTML='';$('#tabs').innerHTML='';drawChart();return}
   const D=PAR[0][0],wd=dow(D),cut=PAR.reduce((a,r)=>Math.max(a,r[1]),0),excl=$('#fLast').checked&&cut>0,C=excl?cut-1:cut;
   const used=[],skip=[];for(const x of DATES){if(x>=D||dow(x)!==wd)continue;if(used.length>=4)break;HOL.has(x)?skip.push(x):used.push(x)}
-  const n=used.length||1,U=new Set(used),sg=$('#fSeg').value,cl=$('#fClu').value,ok0=r=>(!sg||r[2]===sg)&&(!cl||r[3]===cl)&&msAt.has(r[6]),GO=grpOn(),NOMED=GO,ok=r=>ok0(r)&&(!GO||r.length<13||msGrp.has(grp(r)));
+  const GO=grpOn();let usedM=used,miss=[];
+  if(GO){const per={};for(const r of B){if(!used.includes(r[0]))continue;const o=per[r[0]]||(per[r[0]]={t:0,h:0});o.t+=r[10];if(GM.has(r[12]))o.h+=r[10]}
+    usedM=used.filter(d=>per[d]&&per[d].h/per[d].t>=0.5);miss=used.filter(d=>!usedM.includes(d))}
+  const NOMED=GO&&!usedM.length,n=usedM.length||1,U=new Set(usedM),sg=$('#fSeg').value,cl=$('#fClu').value,ok0=r=>(!sg||r[2]===sg)&&(!cl||r[3]===cl)&&msAt.has(r[6]),ok=r=>ok0(r)&&(!GO||msGrp.has(grp(r)));
   const groups={tot:new Map(),prod:new Map(),clu:new Map(),cid:new Map(),at:new Map()};
   const add=(g,k,isR,h,q,meta)=>{let o=groups[g].get(k);if(!o){o={r:new Float64Array(24),m:new Float64Array(24),meta};groups[g].set(k,o)}(isR?o.r:o.m)[h]+=isR?q:q/n};
   const feed=(r,isR)=>{if(!ok(r))return;const h=r[1],q=r[10];add('tot','Total',isR,h,q);
@@ -254,7 +261,7 @@ function run(){const st=$('#status');
   LAST={D,cut,C,excl,T,NOMED};
 
   st.innerHTML='<span class="ok">Parcial carregada com sucesso</span> · <b>'+DOW[wd]+' '+br(D)+'</b> · dados até <b>'+cut+'h</b>'+(excl?' (comparando até '+C+'h)':'')+' · média das '+DOWL[wd]+':'+
-    used.map(u=>'<span class="chip">'+br(u)+'</span>').join('')+skip.map(s=>'<span class="chip hol">'+br(s)+'</span>').join('')+(HOL.has(D)?' <span class="err">· o dia carregado é feriado</span>':'')+(NOMED?' <span class="err">· filtro de Grupo ativo: a base de médias não tem COD_ID, então a tela mostra só o real</span>':'');
+    used.map(u=>'<span class="chip">'+br(u)+'</span>').join('')+skip.map(s=>'<span class="chip hol">'+br(s)+'</span>').join('')+(HOL.has(D)?' <span class="err">· o dia carregado é feriado</span>':'')+(GO&&!NOMED&&miss.length?'<br><span class="err">Filtro de Grupo: a planilha não cobre '+miss.map(br).join(', ')+'; a média do grupo usa só '+usedM.map(br).join(', ')+'.</span>':'')+(NOMED?'<br><span class="err">Filtro de Grupo: a planilha não cobre nenhuma das datas da média, então a tela mostra só o real.</span>':'');
 
   // pico
   let pk=0,pkd=-1e9,pkh=0;for(let h=0;h<=cut;h++){if(T.r[h]>T.r[pk])pk=h;const d=T.r[h]-T.m[h];if(h<=C&&d>pkd){pkd=d;pkh=h}}
@@ -263,7 +270,7 @@ function run(){const st=$('#status');
     ['Entrante real até '+C+'h',N(ts.R),'grupo(s): '+[...msGrp.sel].join(', '),''],
     ['Entrante até '+cut+'h',N(T.r.reduce((a,b)=>a+b,0)),'inclui a hora incompleta',''],
     ['Pico de entrante',pk+'h',N(T.r[pk])+' entrantes'+(pk>C?' (hora incompleta)':''),'',1],
-    ['Grupos no filtro',N(msGrp.sel.size),'sem comparação com média','']
+    ['Grupos no filtro',N(msGrp.sel.size),'planilha não cobre as datas da média','']
   ]:[
     ['Entrante real até '+C+'h',N(ts.R),'média no mesmo horário: '+N(ts.M),''],
     ['Real × média',P(ts.pct),D_(ts.dif)+' entrantes',cls(ts.pct),1],
@@ -281,7 +288,7 @@ function run(){const st=$('#status');
 
   const I=[];
   if(NOMED){const byR=a=>[...a].sort((x,y)=>y.R-x.R),tp=byR(prods)[0];
-    I.push([0,'Grupo(s) <b>'+esc([...msGrp.sel].join(', '))+'</b>: <b>'+N(ts.R)+'</b> entrantes até '+C+'h. Sem média para comparar: a base histórica não tem COD_ID para cruzar com a planilha.']);
+    I.push([0,'Grupo(s) <b>'+esc([...msGrp.sel].join(', '))+'</b>: <b>'+N(ts.R)+'</b> entrantes até '+C+'h. Sem média para comparar: a planilha de grupos não cobre as datas da média.']);
     if(tp)I.push([0,'Produto com mais entrante: <b>'+esc(tp.k)+'</b> ('+N(tp.R)+'). '+byR(prods).slice(1).map(p=>esc(p.k)+' '+N(p.R)).join(' · ')+'.']);
     const c3=byR(cids).filter(x=>x.R>0).slice(0,3);if(c3.length)I.push([0,'Cidades com mais entrante: '+c3.map(c=>'<b>'+esc(c.k)+'</b> ('+N(c.R)+')').join(' · ')+'.']);
     const a5=byR(ats).filter(x=>x.R>0).slice(0,5);if(a5.length)I.push([0,'ATs com mais entrante: '+a5.map(x=>'<b>'+atLab(x)+'</b> '+N(x.R)).join(' · ')+'.']);
@@ -338,7 +345,7 @@ function drawChart(){const W=svg.clientWidth,H=svg.clientHeight;if(!W||!H)return
 const ro=new ResizeObserver(drawChart);ro.observe(svg);
 
 /* eventos */
-const fi=$('#file'),drop=$('#drop'),fg=$('#fileG');
+const fi=$('#file'),drop=$('#drop'),fg=$('#fileG');fg.onchange=()=>fg.files.length&&loadGroups(fg.files[0]);
 
 fi.onchange=()=>fi.files.length&&loadFiles(fi.files);
 drop.ondragover=e=>{e.preventDefault();drop.classList.add('on')};drop.ondragleave=()=>drop.classList.remove('on');
