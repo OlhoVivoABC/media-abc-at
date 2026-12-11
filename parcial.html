@@ -76,6 +76,7 @@ main{padding:12px max(1vw,8px) 40px;max-width:1500px;margin:0 auto}
     <div class="f"><label for="fClu">Cluster</label><select id="fClu"><option value="">Todos</option></select></div>
     <div class="f"><label>AT</label><div class="ms" id="msAt"></div></div>
     <div class="f"><label>Grupo</label><div class="ms" id="msGrp"></div></div>
+    <div class="f"><label>Subgrupo</label><div class="ms" id="msSub"></div></div>
     <label class="chk"><input type="checkbox" id="fLast" checked> Desconsiderar a última hora (incompleta)</label>
   </div>
   <div class="status" id="status">Carregando a base de médias…</div>
@@ -185,23 +186,25 @@ function MS(el,onChange){const o={vals:[],sel:new Set()};
   o.set=v=>{o.vals=v;o.sel=new Set([...o.sel].filter(x=>v.includes(x)));label()};
   o.has=v=>o.sel.size===0||o.sel.has(v);label();return o}
 document.addEventListener('click',()=>document.querySelectorAll('.ms.open').forEach(x=>x.classList.remove('open')));
-const msAt=MS($('#msAt'),()=>run()),msGrp=MS($('#msGrp'),()=>run());
+const msAt=MS($('#msAt'),()=>run()),msGrp=MS($('#msGrp'),()=>{fillSub();run()}),msSub=MS($('#msSub'),()=>run());
 /* cruzamento: COD_ID (parcial, col. D) × cod_Id (planilha, col. J) → nom_Grupo (col. BQ) */
 let GM=new Map(),GNAME='';
-const grp=r=>GM.get(String(r[12]??'').trim())||'(SEM GRUPO)';
+const gv=r=>GM.get(String(r[12]??'').trim()),grp=r=>(gv(r)||[])[0]||'(SEM GRUPO)',sub=r=>(gv(r)||[])[1]||'(SEM SUBGRUPO)';
+const gOk=r=>msGrp.has(grp(r))&&msSub.has(sub(r));
 const grpOn=()=>GM.size>0&&msGrp.sel.size>0;
-function fillGrp(){if(!GM.size){msGrp.set([]);return}const s=new Set(PAR.map(grp));msGrp.set([...s].sort())}
-try{const x=JSON.parse(store.get('eo_grupos')||'null');if(x&&x.length)GM=new Map(x)}catch(e){}
+function fillGrp(){if(!GM.size){msGrp.set([]);msSub.set([]);return}const s=new Set(PAR.map(grp));msGrp.set([...s].sort());fillSub()}
+function fillSub(){if(!GM.size){msSub.set([]);return}const s=new Set();for(const r of PAR)if(msGrp.has(grp(r)))s.add(sub(r));msSub.set([...s].sort())}
+try{const x=JSON.parse(store.get('eo_grupos2')||'null');if(x&&x.length)GM=new Map(x)}catch(e){}
 function gStatus(){const g=$('#gst');if(!g)return;if(!GM.size){g.innerHTML='Planilha de grupos: não carregada (o filtro Grupo fica vazio).';return}
   const hit=PAR.filter(r=>GM.has(String(r[12]??'').trim())).reduce((t,r)=>t+r[10],0),tot=PAR.reduce((t,r)=>t+r[10],0);
   g.innerHTML='<span class="ok">Planilha de grupos carregada com sucesso</span>'+(tot?' · '+N(hit)+' de '+N(tot)+' entrantes da parcial encontraram grupo ('+(hit/tot*100).toFixed(1).replace('.',',')+'%)':'')}
 async function loadGroups(f){const g=$('#gst');g.textContent='Lendo planilha de grupos…';
   try{const buf=await f.arrayBuffer();let t=new TextDecoder('utf-8').decode(buf);if(t.includes(String.fromCharCode(65533)))t=new TextDecoder('windows-1252').decode(buf);
     if(t.charCodeAt(0)===65279)t=t.slice(1);const ls=t.split(/\r?\n/),fl=ls[0];const FS=[';','\t','|',','].sort((a,b)=>fl.split(b).length-fl.split(a).length)[0];
-    const hd=fl.split(FS).map(NK);let iI=hd.indexOf('COD_ID'),iG=hd.indexOf('NOM_GRUPO');if(iI<0)iI=9;if(iG<0)iG=68;
-    const m=new Map();for(let i=1;i<ls.length;i++){const c=ls[i].split(FS);if(c.length<=Math.max(iI,iG))continue;const id=c[iI].replace(/"/g,'').trim();if(!id)continue;m.set(id,NK(c[iG].replace(/"/g,''))||'(SEM GRUPO)')}
+    const hd=fl.split(FS).map(NK);let iI=hd.indexOf('COD_ID'),iG=hd.indexOf('NOM_GRUPO'),iS=hd.indexOf('NOM_MOTIVOCAMPO');if(iI<0)iI=9;if(iG<0)iG=68;if(iS<0)iS=70;
+    const m=new Map();for(let i=1;i<ls.length;i++){const c=ls[i].split(FS);if(c.length<=Math.max(iI,iG))continue;const id=c[iI].replace(/"/g,'').trim();if(!id)continue;m.set(id,[NK(c[iG].replace(/"/g,''))||'(SEM GRUPO)',String(c[iS]??'').replace(/"/g,'').trim()||'(SEM SUBGRUPO)'])}
     if(!m.size)throw new Error('não encontrei as colunas cod_Id / nom_Grupo');
-    GM=m;try{localStorage.setItem('eo_grupos',JSON.stringify([...m]))}catch(e){}
+    GM=m;try{localStorage.setItem('eo_grupos2',JSON.stringify([...m]))}catch(e){}
     fillGrp();gStatus();run()}
   catch(e){g.innerHTML='<span class="err">Erro na planilha de grupos: '+esc(e.message)+'</span>'}}
 
@@ -242,10 +245,7 @@ function run(){const st=$('#status');
   if(!PAR.length){st.innerHTML='Suba o arquivo do dia (mesmo layout dos CSVs da pasta Média). A média usa a base já carregada no painel.';$('#kpis').innerHTML='';$('#tabs').innerHTML='';drawChart();return}
   const D=PAR[0][0],wd=dow(D),cut=PAR.reduce((a,r)=>Math.max(a,r[1]),0),excl=$('#fLast').checked&&cut>0,C=excl?cut-1:cut;
   const used=[],skip=[];for(const x of DATES){if(x>=D||dow(x)!==wd)continue;if(used.length>=4)break;HOL.has(x)?skip.push(x):used.push(x)}
-  const GO=grpOn();let usedM=used,miss=[];
-  if(GO){const per={};for(const r of B){if(!used.includes(r[0]))continue;const o=per[r[0]]||(per[r[0]]={t:0,h:0});o.t+=r[10];if(GM.has(r[12]))o.h+=r[10]}
-    usedM=used.filter(d=>per[d]&&per[d].h/per[d].t>=0.5);miss=used.filter(d=>!usedM.includes(d))}
-  const NOMED=GO&&!usedM.length,n=usedM.length||1,U=new Set(usedM),sg=$('#fSeg').value,cl=$('#fClu').value,ok0=r=>(!sg||r[2]===sg)&&(!cl||r[3]===cl)&&msAt.has(r[6]),ok=r=>ok0(r)&&(!GO||msGrp.has(grp(r)));
+  const GO=false,NOMED=false,miss=[],usedM=used,n=used.length||1,U=new Set(used),sg=$('#fSeg').value,cl=$('#fClu').value,ok0=r=>(!sg||r[2]===sg)&&(!cl||r[3]===cl)&&msAt.has(r[6]),ok=ok0;
   const groups={tot:new Map(),prod:new Map(),clu:new Map(),cid:new Map(),at:new Map()};
   const add=(g,k,isR,h,q,meta)=>{let o=groups[g].get(k);if(!o){o={r:new Float64Array(24),m:new Float64Array(24),meta};groups[g].set(k,o)}(isR?o.r:o.m)[h]+=isR?q:q/n};
   const feed=(r,isR)=>{if(!ok(r))return;const h=r[1],q=r[10];add('tot','Total',isR,h,q);
@@ -254,8 +254,8 @@ function run(){const st=$('#status');
   for(const r of PAR)feed(r,true);
   const FAC=new Map();for(const r of PAR){if(!ok(r))continue;const k=r[11]||'(sem cabo/fibra)';let o=FAC.get(k);if(!o){o={k,R:0,last:-1,meta:new Map()};FAC.set(k,o)}o.R+=r[10];o.last=Math.max(o.last,r[1]);const mk=r[6]+' · '+r[5];o.meta.set(mk,(o.meta.get(mk)||0)+r[10])}
   const facs=[...FAC.values()].sort((a,b)=>b.R-a.R||a.k.localeCompare(b.k));
-  const GR=new Map();if(GM.size)for(const r of PAR){if(!ok(r))continue;const k=grp(r);let o=GR.get(k);if(!o){o={k,R:0,last:-1,meta:new Map()};GR.set(k,o)}o.R+=r[10];o.last=Math.max(o.last,r[1]);const mk=r[6]+' · '+r[5];o.meta.set(mk,(o.meta.get(mk)||0)+r[10])}
-  const grps=[...GR.values()].sort((a,b)=>b.R-a.R||a.k.localeCompare(b.k));
+  const agg=fn=>{const M=new Map();if(GM.size)for(const r of PAR){if(!ok(r)||!gOk(r))continue;const k=fn(r);let o=M.get(k);if(!o){o={k,R:0,last:-1,meta:new Map()};M.set(k,o)}o.R+=r[10];o.last=Math.max(o.last,r[1]);const mk=r[6]+' · '+r[5];o.meta.set(mk,(o.meta.get(mk)||0)+r[10])}return[...M.values()].sort((a,b)=>b.R-a.R||a.k.localeCompare(b.k))};
+  const grps=agg(grp),subs=agg(sub),DAYR=PAR.reduce((t,r)=>t+(ok(r)?r[10]:0),0)||1;
   const S=o=>{let R=0,M=0,MD=0;for(let h=0;h<24;h++){MD+=o.m[h];if(h<=C){R+=o.r[h];M+=o.m[h]}}return{R,M,MD,dif:R-M,pct:M>=1?R/M-1:null,proj:M>0?R/M*MD:R}};
   const T=groups.tot.get('Total')||{r:new Float64Array(24),m:new Float64Array(24)},ts=S(T);
   LAST={D,cut,C,excl,T,NOMED};
@@ -303,6 +303,7 @@ function run(){const st=$('#status');
   I.push([T.r[pk]>T.m[pk],'Pico de entrante às <b>'+pk+'h</b> com <b>'+N(T.r[pk])+'</b> (média da hora: '+N(T.m[pk])+')'+(pkd>0?'. Maior estouro às <b>'+pkh+'h</b>: '+D_(pkd)+' acima da média.':'. Nenhuma hora acima da média até agora.')]);
   const fTop=facs.filter(x=>x.R>=2&&x.k!=='(sem cabo/fibra)').slice(0,3);if(fTop.length)I.push([fTop[0].R>=3,'FACs com mais entrante: '+fTop.map(x=>'<b>'+esc(x.k)+'</b> ('+N(x.R)+')').join(' · ')+'.']);
   }
+  if(GM.size&&grps.length){const tg=DAYR,g0=grps[0],s0=subs[0];I.push([0,'Cruzamento com a planilha: o grupo que mais pesa é <b>'+esc(g0.k)+'</b> ('+N(g0.R)+', '+(g0.R/tg*100).toFixed(1).replace('.',',')+'% do entrante)'+(s0?'; subgrupo <b>'+esc(s0.k)+'</b> ('+N(s0.R)+')':'')+'.'+(grps.length>1?' Depois: '+grps.slice(1,4).map(x=>esc(x.k)+' '+N(x.R)).join(' · ')+'.':'')])}
   if(used.length<4&&!NOMED)I.push([1,'Atenção: só '+used.length+' data(s) de '+DOWL[wd]+' na base; a média está menos confiável.']);
   $('#ins').innerHTML=I.map(([a,t])=>'<li class="'+(a?'a':'')+'">'+t+'</li>').join('');
 
@@ -316,13 +317,13 @@ function run(){const st=$('#status');
     tbl('Por cluster','Cluster',clus,x=>esc(x.k))+
     tbl('Cidades — do maior para o menor desvio','Cidade',cids.filter(x=>Math.abs(x.dif)>=0.5).sort((a,b)=>b.dif-a.dif),x=>esc(x.k)+'<small>'+esc(x.meta)+'</small>')+
     tbl('ATs — do maior para o menor desvio','AT',ats.filter(x=>Math.abs(x.dif)>=0.5).sort((a,b)=>b.dif-a.dif),x=>esc(x.meta.at)+'<small>'+esc(x.meta.es)+' · '+esc(x.meta.cid)+'</small>')+
-    tbl('Por hora','Hora',hrs.reverse(),x=>x.h+'h'+(x.h>C?'<small>incompleta</small>':''))+facTbl(facs,ts)+(GM.size?facTbl(grps,ts,'Por grupo','(nom_Grupo da planilha, do maior para o menor entrante)','Grupo'):'');
+    tbl('Por hora','Hora',hrs.reverse(),x=>x.h+'h'+(x.h>C?'<small>incompleta</small>':''))+facTbl(facs,ts)+(GM.size?facTbl(grps,ts,'Por grupo','(nom_Grupo, do maior para o menor entrante)','Grupo',DAYR)+facTbl(subs,ts,'Por subgrupo','(nom_MotivoCampo, do maior para o menor entrante)','Subgrupo',DAYR):'');
   $('#chT').textContent=NOMED?'Entrante por hora — real (filtro de grupo)':'Entrante por hora — real × média';
   drawChart()}
 function realTbl(title,first,rows,lab){const tot=rows.reduce((t,x)=>t+x.R,0)||1,mx=Math.max(1,...rows.map(x=>x.R));
   return '<section class="card"><h2>'+title.replace(/ — do maior para o menor desvio/,'')+'</h2><div class="scroll"><table><thead><tr><th>'+first+'</th><th>Real</th><th>% do total</th></tr></thead><tbody>'+
   rows.filter(x=>x.R>0).map(x=>'<tr><td>'+lab(x)+'</td><td><div class="bw"><i style="width:'+Math.round(x.R/mx*60)+'px;background:var(--p)"></i><b>'+N(x.R)+'</b></div></td><td>'+(x.R/tot*100).toFixed(1).replace('.',',')+'%</td></tr>').join('')+'</tbody></table></div></section>'}
-function facTbl(a,ts,T1='Por FAC',T2='(CABO-F#FIBRA, do maior para o menor entrante)',H1='FAC'){const tot=a.reduce((t,x)=>t+x.R,0)||1,mx=Math.max(1,...a.map(x=>x.R));
+function facTbl(a,ts,T1='Por FAC',T2='(CABO-F#FIBRA, do maior para o menor entrante)',H1='FAC',TOT){const tot=TOT||a.reduce((t,x)=>t+x.R,0)||1,mx=Math.max(1,...a.map(x=>x.R));
   return '<section class="card"><h2>'+T1+' <span style="font-weight:400;color:var(--mute);font-size:12.5px">'+T2+'</span></h2><div class="scroll"><table><thead><tr><th>'+H1+'</th><th>Entrante</th><th>% do dia</th><th>Últ. hora</th></tr></thead><tbody>'+
   (a.length?a.map(x=>{const m=[...x.meta].sort((p,q)=>q[1]-p[1])[0];return '<tr><td>'+esc(x.k)+'<small>'+esc(m?m[0]:'')+'</small></td><td><div class="bw"><i style="width:'+Math.round(x.R/mx*60)+'px;background:var(--p)"></i><b>'+N(x.R)+'</b></div></td><td>'+(x.R/tot*100).toFixed(1).replace('.',',')+'%</td><td>'+x.last+'h</td></tr>'}).join(''):'<tr><td colspan="4" class="empty">O arquivo não tem as colunas CABO e FIBRA</td></tr>')+
   '</tbody></table></div></section>'}
