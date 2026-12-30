@@ -27,6 +27,8 @@ button,select,input,textarea{font:inherit;color:inherit}
 #capa .go:hover{background:#FCEFF7;transform:translateY(-1px)}
 #capa .go svg{width:18px;height:18px}
 body.aberto #capa{display:none}
+#capa .cred{position:absolute;left:7vw;bottom:22px;z-index:2;font-size:12.5px;color:#E7D3F2;text-shadow:0 2px 10px rgb(43 10 79/.5)}#capa .cred b{font-weight:700;color:#fff}
+.rodape{color:#EAD9F5;text-align:center;font-size:12px;padding:6px 16px 30px}.rodape b{color:#fff;font-weight:600}
 
 /* ---------- cabeçalho ---------- */
 .top{display:flex;align-items:center;gap:14px;padding:16px max(2vw,16px) 8px;color:#fff;flex-wrap:wrap}
@@ -108,6 +110,7 @@ tbody tr:hover td{background:#faf3fd}
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
     </button>
   </div>
+  <div class="cred">Desenvolvido e atualizado por: <b>Rafael Lopes</b></div>
 </section>
 
 <header class="top">
@@ -169,6 +172,7 @@ tbody tr:hover td{background:#faf3fd}
 
 <div id="out"><div class="tb"><div class="pbar">CARREGANDO</div><div class="empty">Preparando o painel…</div></div></div>
 <p class="note" id="note"></p>
+<footer class="rodape">Desenvolvido e atualizado por: <b>Rafael Lopes</b></footer>
 </main>
 
 <script src="xlsx.full.min.js"></script>
